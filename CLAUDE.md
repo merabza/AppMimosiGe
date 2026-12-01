@@ -63,7 +63,7 @@ The frontend's test setup follows AppGanmartebaGe, the other app built on ReactA
 
 The configuration is not encrypted. `appsettings.json` in the repo holds placeholders only; the real values (DB connection string, JWT settings, log path, CORS origins) come from the standard ASP.NET Core sources:
 - Locally (`Development`): user secrets of the host project (`UserSecretsId` in `AppMimosiGe.csproj`). Environment variables and command-line arguments override them.
-- Production (dl360): SupportTools "Program Updater" / "App Settings Updater" install the server's `appsettings.json` from `D:\1WorkSecurity\AppMimosiGe\dl360\appsettings.json` in place of the repo's placeholder file (`RedundantFileNames`).
+- Production (riga): SupportTools "Program Updater" / "App Settings Updater" install the server's `appsettings.json` from `D:\1WorkSecurity\AppMimosiGe\riga\Prod\appsettings.json` in place of the repo's placeholder file (`RedundantFileNames`).
 
 ## Architecture
 
