@@ -171,8 +171,7 @@ public sealed class LessonsRepository(IMimosiGeDbContext context) : ILessonsRepo
     {
         var rows = await context.LessonsByStudents.AsNoTracking().Where(s =>
             studentContractIds.Contains(s.StudentContractId) && s.LessonId != exceptLessonId &&
-            s.Lesson.LessonStatusId == HeldLessonStatusId &&
-            (s.Lesson.RecoverDate ?? s.Lesson.LessonDt) >= fromDay &&
+            s.Lesson.LessonStatusId == HeldLessonStatusId && (s.Lesson.RecoverDate ?? s.Lesson.LessonDt) >= fromDay &&
             (s.Lesson.RecoverDate ?? s.Lesson.LessonDt) < toDay).Select(s => new
         {
             s.StudentContractId,

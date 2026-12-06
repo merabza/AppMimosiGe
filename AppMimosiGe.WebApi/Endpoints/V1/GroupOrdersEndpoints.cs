@@ -51,8 +51,7 @@ public static class GroupOrdersEndpoints
 
     // GET api/v1/grouporders/rowsdata?filterSortRequest={base64}
     internal static async Task<Results<Ok<GroupOrdersRowsDataResponse>, ProblemHttpResult>> GetRowsData(
-        [FromQuery] string filterSortRequest,
-        IQueryHandler<GetGroupOrdersQuery, GroupOrdersRowsDataResponse> handler,
+        [FromQuery] string filterSortRequest, IQueryHandler<GetGroupOrdersQuery, GroupOrdersRowsDataResponse> handler,
         CancellationToken cancellationToken = default)
     {
         Result<GroupOrdersRowsDataResponse> result =
@@ -71,8 +70,8 @@ public static class GroupOrdersEndpoints
         CancellationToken cancellationToken = default)
     {
         Result<GroupOrderFormLookupsResponse> result = await handler.Handle(
-            new GetGroupOrderFormLookupsQuery(academicYearId, orderDate, grpId, targetGrpId, studentStatusId,
-                courseId, groupSizeId, orderId), cancellationToken);
+            new GetGroupOrderFormLookupsQuery(academicYearId, orderDate, grpId, targetGrpId, studentStatusId, courseId,
+                groupSizeId, orderId), cancellationToken);
         return result
             .Match<GroupOrderFormLookupsResponse, Results<Ok<GroupOrderFormLookupsResponse>, ProblemHttpResult>>(
                 success => TypedResults.Ok(success), failure => (ProblemHttpResult)CustomResults.Problem(failure));

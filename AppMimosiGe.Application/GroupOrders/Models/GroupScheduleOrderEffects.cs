@@ -19,7 +19,7 @@ public static class GroupScheduleOrderEffects
     /// </summary>
     public static Result<GroupState> ChangeSchedule(GroupState state, GroupOrderData order)
     {
-        return ReplaceSchedule(state, order, keepsWeeklyHours: true);
+        return ReplaceSchedule(state, order, true);
     }
 
     /// <summary>
@@ -29,7 +29,7 @@ public static class GroupScheduleOrderEffects
     /// </summary>
     public static Result<GroupState> ChangeWeeklyHours(GroupState state, GroupOrderData order)
     {
-        Result<GroupState> scheduled = ReplaceSchedule(state, order, keepsWeeklyHours: false);
+        Result<GroupState> scheduled = ReplaceSchedule(state, order, false);
         if (scheduled.IsFailure)
         {
             return scheduled;

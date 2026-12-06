@@ -89,8 +89,7 @@ public sealed class AppMimosiGeInfrastructureDependencyInjectionTests
         services.AddAppMimosiGeInfrastructure(null);
 
         // Assert
-        ServiceDescriptor descriptor =
-            Assert.Single(services, s => s.ServiceType == typeof(IGroupOrdersRepository));
+        ServiceDescriptor descriptor = Assert.Single(services, s => s.ServiceType == typeof(IGroupOrdersRepository));
         Assert.Equal(typeof(GroupOrdersRepository), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
@@ -106,8 +105,7 @@ public sealed class AppMimosiGeInfrastructureDependencyInjectionTests
         services.AddAppMimosiGeInfrastructure(null);
 
         // Assert
-        ServiceDescriptor descriptor =
-            Assert.Single(services, s => s.ServiceType == typeof(IGroupOrdersExportFiles));
+        ServiceDescriptor descriptor = Assert.Single(services, s => s.ServiceType == typeof(IGroupOrdersExportFiles));
         Assert.Equal(typeof(GroupOrdersExportFiles), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
     }

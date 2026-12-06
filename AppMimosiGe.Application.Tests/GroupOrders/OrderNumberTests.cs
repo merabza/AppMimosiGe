@@ -15,8 +15,7 @@ public sealed class OrderNumberTests
     [InlineData(2100, 0)]
     public void YearOf_IsTheLastTwoDigitsOfTheStartYear(int startYear, int numberYear)
     {
-        Assert.Equal(numberYear,
-            OrderNumber.YearOf(new DateTime(startYear, 9, 1, 0, 0, 0, DateTimeKind.Unspecified)));
+        Assert.Equal(numberYear, OrderNumber.YearOf(new DateTime(startYear, 9, 1, 0, 0, 0, DateTimeKind.Unspecified)));
     }
 
     //შემდეგი n მთვლელიდან მოდის; წლის პირველი ნომერი 1-ია
@@ -45,7 +44,11 @@ public sealed class OrderNumberTests
     {
         OrderNumber[] numbers = [new(26, 10), new(27, 1), new(26, 9), new(26, 100), new(25, 200)];
 
-        Assert.Equal([new(25, 200), new(26, 9), new(26, 10), new(26, 100), new(27, 1)], numbers.Order());
+        Assert.Equal(
+        [
+            new OrderNumber(25, 200), new OrderNumber(26, 9), new OrderNumber(26, 10), new OrderNumber(26, 100),
+            new OrderNumber(27, 1)
+        ], numbers.Order());
         Assert.True(string.CompareOrdinal("26.10", "26.9") < 0);
     }
 

@@ -206,15 +206,13 @@ public sealed class GroupStateWriterTests
         Assert.Same(studentLine, student.GroupOrderStudent);
         Assert.Equal((0, (int?)null, 20, 8f, 48m, 6m, 1f, Day(10, 2), (DateTime?)Day(11, 2)),
             (student.GbsId, student.GroupOrderStudentId, student.StudentContractId, student.FourWeekHours,
-                student.FourWeekFee, student.OneHourFee, student.HoursCoefficient, student.StartDate,
-                student.EndDate));
+                student.FourWeekFee, student.OneHourFee, student.HoursCoefficient, student.StartDate, student.EndDate));
         GroupDayTimePlace dayTimePlace = group.GroupDayTimePlaces.Last();
         Assert.Equal(2, group.GroupDayTimePlaces.Count);
         Assert.Same(dayTimePlaceLine, dayTimePlace.GroupOrderDayTimePlace);
         Assert.Equal((0, (int?)null, 1, 4, 2f, 1, Day(10, 3)),
             (dayTimePlace.GdtpId, dayTimePlace.GroupOrderDayTimePlaceId, dayTimePlace.WeekDayId,
-                dayTimePlace.LessonStartTimeId, dayTimePlace.HoursCount, dayTimePlace.RoomId,
-                dayTimePlace.StartDate));
+                dayTimePlace.LessonStartTimeId, dayTimePlace.HoursCount, dayTimePlace.RoomId, dayTimePlace.StartDate));
         Assert.Empty(removed.Teachers);
         Assert.Empty(removed.Students);
         Assert.Empty(removed.DayTimePlaces);

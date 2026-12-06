@@ -14,6 +14,7 @@ using AppMimosiGe.Application.Groups.Validation;
 using AppMimosiGe.Application.LessonGenerator;
 using AppMimosiGe.Application.Rights;
 using AppMimosiGe.Application.StudentContracts;
+using AppMimosiGe.Application.Tests.Groups;
 using AppMimosiGeShared.Contracts.Errors;
 using AppMimosiGeShared.Contracts.V1.Requests;
 using AppMimosiGeShared.Contracts.V1.Responses;
@@ -24,7 +25,6 @@ using Moq;
 using SystemTools.Domain.Abstractions;
 using SystemTools.SharedKernel;
 using Xunit;
-using AppMimosiGe.Application.Tests.Groups;
 using static AppMimosiGe.Application.Tests.GroupOrders.GroupOrderRequests;
 using static AppMimosiGe.Application.Tests.GroupOrders.GroupOrdersTestData;
 
@@ -67,8 +67,8 @@ public sealed class GroupOrderHandlersTests
             ]);
         _repository.Setup(r => r.GetOrderForChange(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int id, CancellationToken _) => _entities.GetValueOrDefault(id));
-        _repository.Setup(r =>
-                r.GetGroupsForChange(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+        _repository
+            .Setup(r => r.GetGroupsForChange(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
                 [.. ids.Where(_groups.ContainsKey).Select(id => _groups[id])]);
         _repository.Setup(r => r.GroupExists(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -92,19 +92,18 @@ public sealed class GroupOrderHandlersTests
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Callback(() => _addedOrder?.Id = AddedOrderId).Returns(Task.CompletedTask);
 
-        _studentContracts.Setup(r => r.GetAcademicYear(11, It.IsAny<CancellationToken>())).ReturnsAsync(
-            new AcademicYear
-            {
-                AyId = 11, AcademicYearName = "2026-2027", StartDate = Day(9, 1), FinishDate = Day(9, 1).AddYears(1)
-            });
+        _studentContracts.Setup(r => r.GetAcademicYear(11, It.IsAny<CancellationToken>())).ReturnsAsync(new AcademicYear
+        {
+            AyId = 11, AcademicYearName = "2026-2027", StartDate = Day(9, 1), FinishDate = Day(9, 1).AddYears(1)
+        });
         _groupsRepository.Setup(r => r.GetLessonStartTimesById(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<int, TimeOnly> { [4] = new(15, 0) });
         _groupsRepository.Setup(r => r.GetTeacherSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _groupsRepository.Setup(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        _groupsRepository.Setup(r =>
-                r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+        _groupsRepository
+            .Setup(r => r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
                 ids.ToDictionary(id => id, id => $"მოსწავლე {id}"));
         _groupsRepository.Setup(r => r.GetTeacherContracts(It.IsAny<CancellationToken>()))
@@ -147,8 +146,7 @@ public sealed class GroupOrderHandlersTests
     private UpdateGroupOrderCommandHandler UpdateHandler()
     {
         return new UpdateGroupOrderCommandHandler(_repository.Object, _groupsRepository.Object, GroupValidator(),
-            _lessonGenerator.Object, _unitOfWork.Object, _claimRights.Object, _currentUser.Object,
-            TimeProviderAt(Now));
+            _lessonGenerator.Object, _unitOfWork.Object, _claimRights.Object, _currentUser.Object, TimeProviderAt(Now));
     }
 
     private DeleteGroupOrderCommandHandler DeleteHandler()
@@ -325,7 +323,7 @@ public sealed class GroupOrderHandlersTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(AddedOrderId, result.Value);
-        GroupOrder order = Assert.IsType<GroupOrder>(_addedOrder);
+        var order = Assert.IsType<GroupOrder>(_addedOrder);
         Assert.Equal((EGroupOrderType.AddStudents, Day(12, 1), 3, 11, false),
             (order.OrderType, order.OrderDate, order.GroupId!.Value, order.AcademicYearId, order.IsPaused));
         Assert.Equal((26, 5, Day(11, 25)), (order.NumberYear!.Value, order.Number!.Value, order.IssueDate!.Value));
@@ -349,8 +347,7 @@ public sealed class GroupOrderHandlersTests
     [Fact]
     public async Task Create_PastDateWithoutRight_IsRefusedBeforeTheReplay()
     {
-        Result<int> result =
-            await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(11, 24), Student(21)));
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(11, 24), Student(21)));
 
         Assert.Equal(nameof(GroupOrderErrors.PastOrderNeedsRight), result.Error.Code);
         _repository.Verify(r => r.GetOrders(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()),
@@ -363,8 +360,7 @@ public sealed class GroupOrderHandlersTests
     {
         WithPastOrdersRight();
 
-        Result<int> result =
-            await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(11, 2), Student(21)));
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(11, 2), Student(21)));
 
         Assert.True(result.IsSuccess);
         Assert.Contains(_groups[3].GroupsByStudents, s => s is { StudentContractId: 21 } && s.StartDate == Day(11, 2));
@@ -442,14 +438,13 @@ public sealed class GroupOrderHandlersTests
         Result<int> result = await Create(CreateGroupRequest(Day(12, 1), [], [Student(21)], [Monday()]));
 
         Assert.True(result.IsSuccess);
-        GroupOrder order = Assert.IsType<GroupOrder>(_addedOrder);
+        var order = Assert.IsType<GroupOrder>(_addedOrder);
         Assert.True(order.IsPaused);
         Assert.Null(order.GroupId);
         Assert.Equal(("605", 11, 5), (order.GroupCode, order.AcademicYearId, order.Number!.Value));
         Assert.Equal(8f, Assert.Single(order.GroupOrderStudents).FourWeekHours);
         Assert.Empty(_addedGroups);
-        _repository.Verify(r => r.GroupCodeIsTaken(11, "605", null, null, It.IsAny<CancellationToken>()),
-            Times.Once);
+        _repository.Verify(r => r.GroupCodeIsTaken(11, "605", null, null, It.IsAny<CancellationToken>()), Times.Once);
         _repository.Verify(r => r.GetOrders(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()),
             Times.Never);
         VerifySaved(Times.Once());
@@ -469,12 +464,11 @@ public sealed class GroupOrderHandlersTests
     [Fact]
     public async Task Create_CreateOrder_CreatesTheGroup()
     {
-        Result<int> result =
-            await Create(CreateGroupRequest(Day(11, 30), [Teacher()], [Student(21)], [Monday()]));
+        Result<int> result = await Create(CreateGroupRequest(Day(11, 30), [Teacher()], [Student(21)], [Monday()]));
 
         Assert.True(result.IsSuccess);
         Group group = Assert.Single(_addedGroups);
-        GroupOrder order = Assert.IsType<GroupOrder>(_addedOrder);
+        var order = Assert.IsType<GroupOrder>(_addedOrder);
         Assert.Same(group, order.Group);
         Assert.Null(order.GroupId);
         Assert.False(order.IsPaused);
@@ -494,8 +488,7 @@ public sealed class GroupOrderHandlersTests
         _repository.Setup(r => r.GroupCodeIsTaken(11, "605", null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        Result<int> result =
-            await Create(CreateGroupRequest(Day(11, 30), [Teacher()], [Student(21)], [Monday()]));
+        Result<int> result = await Create(CreateGroupRequest(Day(11, 30), [Teacher()], [Student(21)], [Monday()]));
 
         Assert.Equal(nameof(GroupOrderErrors.GroupCodeIsTaken), result.Error.Code);
         Assert.Empty(_addedGroups);
@@ -517,8 +510,7 @@ public sealed class GroupOrderHandlersTests
             }));
 
         Assert.Equal(nameof(GroupOrderErrors.StudentFeeDoesNotMatchHours), result.Error.Code);
-        Assert.Contains("მოსწავლე 21 — ჯგუფი 601, 01.12.2026-დან", result.Error.Description,
-            StringComparison.Ordinal);
+        Assert.Contains("მოსწავლე 21 — ჯგუფი 601, 01.12.2026-დან", result.Error.Description, StringComparison.Ordinal);
         VerifySaved(Times.Never());
     }
 
@@ -530,7 +522,7 @@ public sealed class GroupOrderHandlersTests
 
         Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 4, Day(12, 1), Student(21)));
 
-        ValidationError error = Assert.IsType<ValidationError>(result.Error);
+        var error = Assert.IsType<ValidationError>(result.Error);
         Assert.Contains(error.Errors, e => e.Code == nameof(GroupErrors.FourWeekHoursMustBePositive));
         VerifySaved(Times.Never());
     }
@@ -590,8 +582,9 @@ public sealed class GroupOrderHandlersTests
         GroupByStudent moved = Assert.Single(_groups[4].GroupsByStudents, s => s.StudentContractId == 20);
         Assert.Equal(Day(12, 1), moved.StartDate);
         Assert.Null(moved.EndDate);
-        _groupsRepository.Verify(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), 4,
-            It.IsAny<CancellationToken>()), Times.Once);
+        _groupsRepository.Verify(
+            r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), 4, It.IsAny<CancellationToken>()),
+            Times.Once);
         VerifySaved(Times.Once());
     }
 
@@ -612,7 +605,12 @@ public sealed class GroupOrderHandlersTests
         };
         lesson.LessonsByStudents.Add(new LessonByStudent
         {
-            Id = 10, LessonId = 1, StudentContractId = 20, GroupByStudentId = 330, HoursCount = 2, Present = true
+            Id = 10,
+            LessonId = 1,
+            StudentContractId = 20,
+            GroupByStudentId = 330,
+            HoursCount = 2,
+            Present = true
         });
         _groups[3].Lessons.Add(lesson);
 
@@ -651,8 +649,8 @@ public sealed class GroupOrderHandlersTests
     {
         SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3, StudentLine(71, 21)));
 
-        Result result = await Update(7, StudentsRequest(EGroupOrderType.ChangeStudentFees, 3, Day(12, 1),
-            Student(21, id: 71)));
+        Result result = await Update(7,
+            StudentsRequest(EGroupOrderType.ChangeStudentFees, 3, Day(12, 1), Student(21, id: 71)));
 
         Assert.Equal(nameof(GroupOrderErrors.OrderTypeIsInvalid), result.Error.Code);
         VerifySaved(Times.Never());
@@ -663,8 +661,8 @@ public sealed class GroupOrderHandlersTests
     {
         SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3, StudentLine(71, 21)));
 
-        Result result = await Update(7, StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1),
-            Student(21, id: 33)));
+        Result result = await Update(7,
+            StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21, id: 33)));
 
         Assert.Equal(nameof(GroupOrderErrors.LineNotFound), result.Error.Code);
         VerifySaved(Times.Never());
@@ -674,8 +672,7 @@ public sealed class GroupOrderHandlersTests
     [Fact]
     public async Task Update_StudentsOrder_RewritesItsRowAndKeepsTheNumber()
     {
-        GroupOrder order = SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3,
-            StudentLine(71, 21)));
+        GroupOrder order = SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3, StudentLine(71, 21)));
         _groups[3].GroupsByStudents.Add(new GroupByStudent
         {
             GbsId = 710,
@@ -689,8 +686,8 @@ public sealed class GroupOrderHandlersTests
             GroupOrderStudentId = 71
         });
 
-        Result result = await Update(7, StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 7),
-            Student(21, 7m, 71)));
+        Result result = await Update(7,
+            StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 7), Student(21, 7m, 71)));
 
         Assert.True(result.IsSuccess);
         GroupByStudent row = Assert.Single(_groups[3].GroupsByStudents, s => s.StudentContractId == 21);
@@ -708,8 +705,8 @@ public sealed class GroupOrderHandlersTests
     {
         SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(11, 20), 3, StudentLine(71, 21)));
 
-        Result result = await Update(7, StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1),
-            Student(21, id: 71)));
+        Result result = await Update(7,
+            StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21, id: 71)));
 
         Assert.Equal(nameof(GroupOrderErrors.PastOrderNeedsRight), result.Error.Code);
         VerifySaved(Times.Never());
@@ -729,7 +726,10 @@ public sealed class GroupOrderHandlersTests
             StudentStatusId = 10,
             Teachers =
             [
-                new GroupOrderTeacherRequest { Id = 31, TeacherContractId = 5, SalarySchemaId = 8, StartDate = Day(9, 1) }
+                new GroupOrderTeacherRequest
+                {
+                    Id = 31, TeacherContractId = 5, SalarySchemaId = 8, StartDate = Day(9, 1)
+                }
             ],
             Students =
             [
@@ -748,7 +748,12 @@ public sealed class GroupOrderHandlersTests
             [
                 new GroupOrderDayTimePlaceRequest
                 {
-                    Id = 32, WeekDayId = 1, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1, StartDate = Day(9, 1)
+                    Id = 32,
+                    WeekDayId = 1,
+                    LessonStartTimeId = 4,
+                    HoursCount = 2,
+                    RoomId = 1,
+                    StartDate = Day(9, 1)
                 }
             ]
         };
@@ -967,11 +972,14 @@ public sealed class GroupOrderHandlersTests
     [Fact]
     public async Task Delete_StudentsOrder_RemovesItsRowAndTheOrder()
     {
-        GroupOrder order = SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3,
-            StudentLine(71, 21)));
+        GroupOrder order = SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3, StudentLine(71, 21)));
         var row = new GroupByStudent
         {
-            GbsId = 710, GroupId = 3, StudentContractId = 21, StartDate = Day(12, 1), GroupOrderStudentId = 71
+            GbsId = 710,
+            GroupId = 3,
+            StudentContractId = 21,
+            StartDate = Day(12, 1),
+            GroupOrderStudentId = 71
         };
         _groups[3].GroupsByStudents.Add(row);
 

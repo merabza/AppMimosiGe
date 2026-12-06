@@ -140,8 +140,9 @@ public sealed class UpdateLessonCommandHandler(
 
         (DateTime fromDay, DateTime toDay) = TeacherLessonOverlapsRule.SearchDays(after);
         IReadOnlyList<StudentLesson> overlapping = StudentLessonOverlapsRule.Overlapping(after.Start, after.End,
-            await repository.GetStudentLessons([.. lesson.LessonsByStudents.Select(x => x.StudentContractId).Distinct()],
-                fromDay, toDay, lesson.Id, cancellationToken));
+            await repository.GetStudentLessons(
+                [.. lesson.LessonsByStudents.Select(x => x.StudentContractId).Distinct()], fromDay, toDay, lesson.Id,
+                cancellationToken));
         if (overlapping.Count == 0)
         {
             return null;
@@ -149,8 +150,8 @@ public sealed class UpdateLessonCommandHandler(
 
         Dictionary<int, string> studentNames = await repository.GetStudentNames(
             [.. overlapping.Select(x => x.StudentContractId).Distinct()], cancellationToken);
-        return LessonErrors.StudentsHaveAnotherLessonAtThisTime(
-            overlapping.Select(x => x.Describe(studentNames[x.StudentContractId])));
+        return LessonErrors.StudentsHaveAnotherLessonAtThisTime(overlapping.Select(x =>
+            x.Describe(studentNames[x.StudentContractId])));
     }
 
     //გაკვეთილის ჩამტარებელი და დრო (TeacherLessonOverlapsRule.TeacherTime) შენახვამდე და შენახვის შემდეგ. საათები

@@ -87,8 +87,8 @@ public static class GroupOrdersListQueryFactory
             sortFields.Add(new GroupOrderSortField(field, sortField.Ascending));
         }
 
-        return new GroupOrdersListQuery(request.Offset, request.RowsCount, academicYearId, orderType, groupId,
-            dateFrom, dateTo, isPaused, sortFields.Count == 0 ? DefaultSortFields : sortFields);
+        return new GroupOrdersListQuery(request.Offset, request.RowsCount, academicYearId, orderType, groupId, dateFrom,
+            dateTo, isPaused, sortFields.Count == 0 ? DefaultSortFields : sortFields);
     }
 
     //ცარიელი მნიშვნელობა ფილტრის მოხსნას ნიშნავს

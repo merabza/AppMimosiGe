@@ -44,14 +44,13 @@ public static partial class GroupOrdersSwitchChecks
             g => GroupStateMapper.ToTeacherSchedule(g.Key, g.Value, names.LessonStartTimes));
         Dictionary<int, GroupSchedule> studentSchedules = groups.ToDictionary(g => g.Key,
             g => GroupStateMapper.ToStudentSchedule(g.Key, g.Value, names.LessonStartTimes));
-        return checkedGroupIds.SelectMany(groupId =>
-            GroupScheduleOverlapsRule.Find(teacherSchedules[groupId], teacherSchedules.Values, transitionDate)
-                .Select(overlap => OverlapViolation(groupId, groups[groupId], overlap,
-                    names.Teachers[overlap.ContractId], GroupErrors.TeacherTimesOverlap, names))
-                .Concat(GroupScheduleOverlapsRule
-                    .Find(studentSchedules[groupId], studentSchedules.Values, transitionDate)
-                    .Select(overlap => OverlapViolation(groupId, groups[groupId], overlap,
-                        names.Students[overlap.ContractId], GroupErrors.StudentTimesOverlap, names))));
+        return checkedGroupIds.SelectMany(groupId => GroupScheduleOverlapsRule
+            .Find(teacherSchedules[groupId], teacherSchedules.Values, transitionDate)
+            .Select(overlap => OverlapViolation(groupId, groups[groupId], overlap, names.Teachers[overlap.ContractId],
+                GroupErrors.TeacherTimesOverlap, names)).Concat(GroupScheduleOverlapsRule
+                .Find(studentSchedules[groupId], studentSchedules.Values, transitionDate).Select(overlap =>
+                    OverlapViolation(groupId, groups[groupId], overlap, names.Students[overlap.ContractId],
+                        GroupErrors.StudentTimesOverlap, names))));
     }
 
     /// <summary>
@@ -86,10 +85,8 @@ public static partial class GroupOrdersSwitchChecks
         int index = int.Parse(match.Groups["index"].Value, CultureInfo.InvariantCulture);
         (DateTime date, string row) = match.Groups["rows"].Value switch
         {
-            "Teachers" => (state.Teachers[index].StartDate,
-                names.Teachers[state.Teachers[index].TeacherContractId]),
-            "Students" => (state.Students[index].StartDate,
-                names.Students[state.Students[index].StudentContractId]),
+            "Teachers" => (state.Teachers[index].StartDate, names.Teachers[state.Teachers[index].TeacherContractId]),
+            "Students" => (state.Students[index].StartDate, names.Students[state.Students[index].StudentContractId]),
             _ => (state.DayTimePlaces[index].StartDate, ScheduleRow(state.DayTimePlaces[index], names))
         };
         return new GroupOrdersSwitchViolation(groupId, groupCode, failure.Error, date, row);

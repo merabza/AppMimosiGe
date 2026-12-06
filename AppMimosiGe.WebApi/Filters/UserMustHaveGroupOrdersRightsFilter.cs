@@ -14,8 +14,8 @@ public sealed class UserMustHaveGroupOrdersRightsFilter : UserMenuRightsFilter
 
     // ReSharper disable once ConvertToPrimaryConstructor
     public UserMustHaveGroupOrdersRightsFilter(IUserRightsRepository repo, IDatabaseAbstraction databaseAbstraction,
-        ILogger<UserMustHaveGroupOrdersRightsFilter> logger, ICurrentUser currentUser) : base([MenuKey], repo,
-        logger, currentUser, databaseAbstraction)
+        ILogger<UserMustHaveGroupOrdersRightsFilter> logger, ICurrentUser currentUser) : base([MenuKey], repo, logger,
+        currentUser, databaseAbstraction)
     {
     }
 }

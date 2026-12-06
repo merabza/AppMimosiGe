@@ -18,7 +18,8 @@ public sealed class GroupScheduleOverlapsRuleTests
     private static DateTime Day(int month, int day) => new(2026, month, day, 0, 0, 0, DateTimeKind.Unspecified);
 
     //a teacher or student row: the rule is the same for both (D178, D179)
-    private static GroupScheduleMember Member(int contractId = 5, DateTime? startDate = null, DateTime? endDate = null) =>
+    private static GroupScheduleMember
+        Member(int contractId = 5, DateTime? startDate = null, DateTime? endDate = null) =>
         new(contractId, startDate ?? Day(9, 1), endDate);
 
     private static GroupScheduleDayTime DayTime(int hour, int minute = 0, float hoursCount = 1.5f,
@@ -52,8 +53,7 @@ public sealed class GroupScheduleOverlapsRuleTests
         IReadOnlyList<GroupScheduleOverlap> overlaps = Find(Edited(),
             Group(7, "1002", [Member(startDate: Day(9, 15), endDate: Day(10, 5))], [DayTime(16)]));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupScheduleOverlap(5, 7, "1002", Monday, new TimeOnly(16, 0), new TimeOnly(17, 30), Day(9, 15),
                 Day(10, 5))
         ], overlaps);
@@ -136,8 +136,7 @@ public sealed class GroupScheduleOverlapsRuleTests
     public void Find_PeriodsThatOnlyTouch_AreNoOverlap()
     {
         Assert.Empty(Find(Edited(),
-            Group(7, "1002", [Member(startDate: Day(8, 1), endDate: Day(9, 1))],
-                [DayTime(15, startDate: Day(8, 1))])));
+            Group(7, "1002", [Member(startDate: Day(8, 1), endDate: Day(9, 1))], [DayTime(15, startDate: Day(8, 1))])));
     }
 
     //the member row of the edited group ends on 20.09, its Monday row runs from 10.09 until 25.09
@@ -272,8 +271,9 @@ public sealed class GroupScheduleOverlapsRuleTests
     [Fact]
     public void Find_OtherSideRowsThatFollowOrOverlapEachOther_AreOnePeriod()
     {
-        GroupScheduleOverlap overlap = Assert.Single(Find(Edited(), Group(7, "1002", [Member()], [DayTime(15)],
-            otherSide: [Period(Day(10, 1)), Period(Day(9, 15), Day(10, 15)), Period(Day(9, 1), Day(10, 1))])));
+        GroupScheduleOverlap overlap = Assert.Single(Find(Edited(),
+            Group(7, "1002", [Member()], [DayTime(15)],
+                otherSide: [Period(Day(10, 1)), Period(Day(9, 15), Day(10, 15)), Period(Day(9, 1), Day(10, 1))])));
 
         Assert.Equal(Day(9, 1), overlap.FromDate);
         Assert.Null(overlap.ToDate);
@@ -283,8 +283,9 @@ public sealed class GroupScheduleOverlapsRuleTests
     [Fact]
     public void Find_OtherSideRowInsideAnother_EndsWithTheLongerOne()
     {
-        GroupScheduleOverlap overlap = Assert.Single(Find(Edited(), Group(7, "1002", [Member()], [DayTime(15)],
-            otherSide: [Period(Day(9, 1), Day(11, 1)), Period(Day(9, 15), Day(10, 1))])));
+        GroupScheduleOverlap overlap = Assert.Single(Find(Edited(),
+            Group(7, "1002", [Member()], [DayTime(15)],
+                otherSide: [Period(Day(9, 1), Day(11, 1)), Period(Day(9, 15), Day(10, 1))])));
 
         Assert.Equal(Day(9, 1), overlap.FromDate);
         Assert.Equal(Day(11, 1), overlap.ToDate);
@@ -296,8 +297,9 @@ public sealed class GroupScheduleOverlapsRuleTests
     {
         (DateTime, DateTime?)[] expected = [(Day(9, 1), Day(10, 1)), (Day(10, 15), null)];
 
-        IReadOnlyList<GroupScheduleOverlap> overlaps = Find(Edited(), Group(7, "1002", [Member()], [DayTime(15)],
-            otherSide: [Period(Day(9, 1), Day(10, 1)), Period(Day(10, 15), Day(11, 1)), Period(Day(11, 1))]));
+        IReadOnlyList<GroupScheduleOverlap> overlaps = Find(Edited(),
+            Group(7, "1002", [Member()], [DayTime(15)],
+                otherSide: [Period(Day(9, 1), Day(10, 1)), Period(Day(10, 15), Day(11, 1)), Period(Day(11, 1))]));
 
         Assert.Equal(expected, overlaps.Select(o => (o.FromDate, o.ToDate)));
     }
@@ -306,8 +308,9 @@ public sealed class GroupScheduleOverlapsRuleTests
     [Fact]
     public void Find_GapInTheOtherSide_OnlyThePeriodThatIsNotOverCounts()
     {
-        GroupScheduleOverlap overlap = Assert.Single(FindOn(Day(10, 20), Edited(), Group(7, "1002", [Member()],
-            [DayTime(15)], otherSide: [Period(Day(9, 1), Day(10, 1)), Period(Day(11, 1))])));
+        GroupScheduleOverlap overlap = Assert.Single(FindOn(Day(10, 20), Edited(),
+            Group(7, "1002", [Member()], [DayTime(15)],
+                otherSide: [Period(Day(9, 1), Day(10, 1)), Period(Day(11, 1))])));
 
         Assert.Equal(Day(11, 1), overlap.FromDate);
     }
@@ -351,8 +354,8 @@ public sealed class GroupScheduleOverlapsRuleTests
     {
         GroupSchedule edited = Group(42, "1001", [Member(21), Member(20)], [DayTime(15)]);
 
-        IReadOnlyList<GroupScheduleOverlap> overlaps =
-            Find(edited, Group(7, "1002", [Member(21), Member(20)], [DayTime(15, 30)]));
+        IReadOnlyList<GroupScheduleOverlap> overlaps = Find(edited,
+            Group(7, "1002", [Member(21), Member(20)], [DayTime(15, 30)]));
 
         Assert.Equal([20, 21], overlaps.Select(o => o.ContractId));
     }

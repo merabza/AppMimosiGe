@@ -184,8 +184,8 @@ public sealed class GroupsRepository(IMimosiGeDbContext context) : IGroupsReposi
             .ToDictionaryAsync(x => x.LstId, x => x.LstTime, cancellationToken);
     }
 
-    public Task<List<GroupSchedule>> GetTeacherSchedules(IReadOnlyCollection<int> teacherContractIds,
-        int exceptGrpId, CancellationToken cancellationToken = default)
+    public Task<List<GroupSchedule>> GetTeacherSchedules(IReadOnlyCollection<int> teacherContractIds, int exceptGrpId,
+        CancellationToken cancellationToken = default)
     {
         return context.Groups.AsNoTracking()
             .Where(g => g.GrpId != exceptGrpId &&
@@ -199,8 +199,8 @@ public sealed class GroupsRepository(IMimosiGeDbContext context) : IGroupsReposi
             .ToListAsync(cancellationToken);
     }
 
-    public Task<List<GroupSchedule>> GetStudentSchedules(IReadOnlyCollection<int> studentContractIds,
-        int exceptGrpId, CancellationToken cancellationToken = default)
+    public Task<List<GroupSchedule>> GetStudentSchedules(IReadOnlyCollection<int> studentContractIds, int exceptGrpId,
+        CancellationToken cancellationToken = default)
     {
         return context.Groups.AsNoTracking()
             .Where(g => g.GrpId != exceptGrpId &&

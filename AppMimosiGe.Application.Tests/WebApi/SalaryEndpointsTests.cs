@@ -366,6 +366,35 @@ public sealed class SalaryEndpointsTests
         AssertProblem(result.Result, StatusCodes.Status400BadRequest);
     }
 
+    [Fact]
+    public async Task DeclarationXmlFile_Success_ReturnsTheXmlFileAndAsksForXml()
+    {
+        // Arrange
+        var file = new SalaryFile("TaxDepDeclaration_2026_10.xml", [1]);
+        Mock<IQueryHandler<GetDeclarationFileQuery, SalaryFile>> handler =
+            QueryHandler<GetDeclarationFileQuery, SalaryFile>(file);
+
+        // Act
+        Results<FileContentHttpResult, ProblemHttpResult> result =
+            await SalaryEndpoints.DeclarationXmlFile(Fifth, handler.Object);
+
+        // Assert
+        var content = Assert.IsType<FileContentHttpResult>(result.Result);
+        Assert.Equal((file.FileName, "application/xml"), (content.FileDownloadName, content.ContentType));
+        handler.Verify(h => h.Handle(new GetDeclarationFileQuery(Fifth, true), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task DeclarationXmlFile_NoMonth_Returns400()
+    {
+        // Act
+        Results<FileContentHttpResult, ProblemHttpResult> result = await SalaryEndpoints.DeclarationXmlFile(null,
+            QueryHandler<GetDeclarationFileQuery, SalaryFile>(SalaryErrors.DeclarationMonthIsRequired).Object);
+
+        // Assert
+        AssertProblem(result.Result, StatusCodes.Status400BadRequest);
+    }
+
     // the routes the SPA calls, with their HTTP methods
     [Theory]
     [InlineData("api/v1/salary/headers", "GET")]
@@ -380,6 +409,7 @@ public sealed class SalaryEndpointsTests
     [InlineData("api/v1/salary/{shId:int}/count", "POST")]
     [InlineData("api/v1/salary/{shId:int}/transferfile", "GET")]
     [InlineData("api/v1/salary/declarationfile", "GET")]
+    [InlineData("api/v1/salary/declarationxmlfile", "GET")]
     public async Task UseAppMimosiGeApi_MapsSalaryEndpoints(string pattern, string method)
     {
         // Arrange
@@ -396,7 +426,7 @@ public sealed class SalaryEndpointsTests
     }
 
     [Fact]
-    public async Task UseSalaryEndpoints_MapsTwelveEndpointsThatRequireAuthorization()
+    public async Task UseSalaryEndpoints_MapsThirteenEndpointsThatRequireAuthorization()
     {
         // Arrange
         await using WebApplication app = EndpointsTestApp.Build();
@@ -406,7 +436,7 @@ public sealed class SalaryEndpointsTests
 
         // Assert
         List<RouteEndpoint> endpoints = EndpointsTestApp.MappedEndpoints(app);
-        Assert.Equal(12, endpoints.Count);
+        Assert.Equal(13, endpoints.Count);
         Assert.All(endpoints, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
     }
 

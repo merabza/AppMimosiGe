@@ -20,22 +20,18 @@ public static class GroupOrdersExportMapper
             linkedRows.Students.ToDictionary(r => r.GroupOrderStudentId!.Value, r => r.GbsId);
         Dictionary<int, int> dayTimePlaceRows =
             linkedRows.DayTimePlaces.ToDictionary(r => r.GroupOrderDayTimePlaceId!.Value, r => r.GdtpId);
-        return new GroupOrdersExport(now, userName, transitionDate,
-        [
+        return new GroupOrdersExport(now, userName, transitionDate, [
             .. orders.OrderBy(o => o.Id).Select(o => new GroupOrderExport(o.Id, (int)o.OrderType, o.AcademicYearId,
-                o.NumberYear, o.Number, o.IssueDate, o.OrderDate, o.IsPaused, o.GroupId, o.TargetGroupId,
-                o.GroupCode, o.CourseId, o.GroupSizeId, o.StudentStatusId, o.VoidDate, o.OrganizationName,
-                o.SignerTitle, o.SignerName, o.CreatedByUserName, o.CreatedAt, o.ChangedByUserName, o.ChangedAt,
-                [
+                o.NumberYear, o.Number, o.IssueDate, o.OrderDate, o.IsPaused, o.GroupId, o.TargetGroupId, o.GroupCode,
+                o.CourseId, o.GroupSizeId, o.StudentStatusId, o.VoidDate, o.OrganizationName, o.SignerTitle,
+                o.SignerName, o.CreatedByUserName, o.CreatedAt, o.ChangedByUserName, o.ChangedAt, [
                     .. o.GroupOrderTeachers.OrderBy(x => x.Id).Select(x => new GroupOrderTeacherExport(x.Id,
                         x.TeacherContractId, x.SalarySchemaId, x.StartDate, x.EndDate, Row(teacherRows, x.Id)))
-                ],
-                [
+                ], [
                     .. o.GroupOrderStudents.OrderBy(x => x.Id).Select(x => new GroupOrderStudentExport(x.Id,
-                        x.StudentContractId, x.FourWeekHours, x.FourWeekFee, x.OneHourFee, x.HoursCoefficient,
-                        x.Note, x.StartDate, x.EndDate, Row(studentRows, x.Id)))
-                ],
-                [
+                        x.StudentContractId, x.FourWeekHours, x.FourWeekFee, x.OneHourFee, x.HoursCoefficient, x.Note,
+                        x.StartDate, x.EndDate, Row(studentRows, x.Id)))
+                ], [
                     .. o.GroupOrderDayTimePlaces.OrderBy(x => x.Id).Select(x => new GroupOrderDayTimePlaceExport(
                         x.Id, x.WeekDayId, x.LessonStartTimeId, x.HoursCount, x.RoomId, x.StartDate, x.EndDate,
                         Row(dayTimePlaceRows, x.Id)))

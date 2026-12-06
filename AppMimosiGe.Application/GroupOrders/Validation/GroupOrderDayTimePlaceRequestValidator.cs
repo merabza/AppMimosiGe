@@ -17,9 +17,8 @@ public sealed class GroupOrderDayTimePlaceRequestValidator : AbstractValidator<G
             .WithErrorCode(GroupErrors.LessonStartTimeNotFound.Code)
             .WithMessage(GroupErrors.LessonStartTimeNotFound.Description);
         RuleFor(x => x.LessonStartTimeId)
-            .MustAsync(async (id, ct) =>
-                await repository.GetLessonStartTime(id, ct) is not { Hour: 0, Minute: 0, Second: 0 })
-            .WithErrorCode(GroupErrors.LessonStartTimeIsMidnight.Code)
+            .MustAsync(async (id, ct) => await repository.GetLessonStartTime(id, ct) is not
+                { Hour: 0, Minute: 0, Second: 0 }).WithErrorCode(GroupErrors.LessonStartTimeIsMidnight.Code)
             .WithMessage(GroupErrors.LessonStartTimeIsMidnight.Description);
         RuleFor(x => x.RoomId).MustAsync((id, ct) => repository.RoomExists(id, ct))
             .WithErrorCode(GroupErrors.RoomNotFound.Code).WithMessage(GroupErrors.RoomNotFound.Description);

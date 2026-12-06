@@ -18,8 +18,7 @@ public static class GroupActivity
     public static bool IsActiveOn(GroupState state, DateTime day)
     {
         DateTime dayAfter = day.Date.AddDays(1);
-        return !IsClosedOn(state, day) &&
-               state.Teachers.Any(t => IsActiveRow(t.StartDate, t.EndDate, dayAfter)) &&
+        return !IsClosedOn(state, day) && state.Teachers.Any(t => IsActiveRow(t.StartDate, t.EndDate, dayAfter)) &&
                state.Students.Any(s => IsActiveRow(s.StartDate, s.EndDate, dayAfter)) &&
                state.DayTimePlaces.Any(d => IsActiveRow(d.StartDate, d.EndDate, dayAfter));
     }
@@ -91,9 +90,9 @@ public static class GroupActivity
         IEnumerable<DateTime?> dates =
         [
             state.VoidDate,
-            .. state.Teachers.SelectMany(t => new DateTime?[] { t.StartDate, t.EndDate }),
-            .. state.Students.SelectMany(s => new DateTime?[] { s.StartDate, s.EndDate }),
-            .. state.DayTimePlaces.SelectMany(d => new DateTime?[] { d.StartDate, d.EndDate })
+            .. state.Teachers.SelectMany(t => new[] { t.StartDate, t.EndDate }),
+            .. state.Students.SelectMany(s => new[] { s.StartDate, s.EndDate }),
+            .. state.DayTimePlaces.SelectMany(d => new[] { d.StartDate, d.EndDate })
         ];
         return dates.OfType<DateTime>().Select(d => d.Date).Distinct().Order();
     }

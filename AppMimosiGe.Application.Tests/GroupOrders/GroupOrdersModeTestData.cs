@@ -53,8 +53,8 @@ internal static class GroupOrdersModeTestData
     public static GroupOrder StoredInitialOrder(Group group, int orderId, int firstLineId)
     {
         GroupOrder order = GroupOrdersSwitchWriter.CreateInitialOrder(group,
-            GroupOrdersSwitchPlanner.InitialOrder(group.GrpId, GroupStateMapper.ToState(group), Day(11, 20))!,
-            "admin", Day(11, 20));
+            GroupOrdersSwitchPlanner.InitialOrder(group.GrpId, GroupStateMapper.ToState(group), Day(11, 20))!, "admin",
+            Day(11, 20));
         order.Id = orderId;
         int lineId = firstLineId;
         foreach (GroupOrderTeacher line in order.GroupOrderTeachers)

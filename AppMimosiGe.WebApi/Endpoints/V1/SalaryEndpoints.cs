@@ -35,6 +35,7 @@ namespace AppMimosiGe.WebApi.Endpoints.V1;
 public static class SalaryEndpoints
 {
     private const string CsvContentType = "text/csv";
+    private const string XmlContentType = "application/xml";
 
     public static bool UseSalaryEndpoints(this IEndpointRouteBuilder endpoints, ILogger? debugLogger)
     {
@@ -55,6 +56,7 @@ public static class SalaryEndpoints
         group.MapPost(Routes.SalaryRoute.Count, Count);
         group.MapGet(Routes.SalaryRoute.TransferFile, TransferFile);
         group.MapGet(Routes.SalaryRoute.DeclarationFile, DeclarationFile);
+        group.MapGet(Routes.SalaryRoute.DeclarationXmlFile, DeclarationXmlFile);
 
         debugLogger?.Information("{MethodName} Finished", nameof(UseSalaryEndpoints));
         return true;
@@ -177,6 +179,17 @@ public static class SalaryEndpoints
         Result<SalaryFile> result = await handler.Handle(new GetDeclarationFileQuery(month), cancellationToken);
         return result.Match<SalaryFile, Results<FileContentHttpResult, ProblemHttpResult>>(
             success => TypedResults.File(success.Content, CsvContentType, success.FileName),
+            failure => (ProblemHttpResult)CustomResults.Problem(failure));
+    }
+
+    // GET api/v1/salary/declarationxmlfile?month=yyyy-MM-dd
+    internal static async Task<Results<FileContentHttpResult, ProblemHttpResult>> DeclarationXmlFile(
+        [FromQuery] DateTime? month, IQueryHandler<GetDeclarationFileQuery, SalaryFile> handler,
+        CancellationToken cancellationToken = default)
+    {
+        Result<SalaryFile> result = await handler.Handle(new GetDeclarationFileQuery(month, true), cancellationToken);
+        return result.Match<SalaryFile, Results<FileContentHttpResult, ProblemHttpResult>>(
+            success => TypedResults.File(success.Content, XmlContentType, success.FileName),
             failure => (ProblemHttpResult)CustomResults.Problem(failure));
     }
 }

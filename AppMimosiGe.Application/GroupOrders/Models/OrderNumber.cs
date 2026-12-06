@@ -12,6 +12,12 @@ public readonly record struct OrderNumber(int NumberYear, int Number) : ICompara
 {
     private const int YearDigitsDivisor = 100;
 
+    public int CompareTo(OrderNumber other)
+    {
+        int byYear = NumberYear.CompareTo(other.NumberYear);
+        return byYear != 0 ? byYear : Number.CompareTo(other.Number);
+    }
+
     public static bool operator <(OrderNumber left, OrderNumber right) => left.CompareTo(right) < 0;
 
     public static bool operator >(OrderNumber left, OrderNumber right) => left.CompareTo(right) > 0;
@@ -19,12 +25,6 @@ public readonly record struct OrderNumber(int NumberYear, int Number) : ICompara
     public static bool operator <=(OrderNumber left, OrderNumber right) => left.CompareTo(right) <= 0;
 
     public static bool operator >=(OrderNumber left, OrderNumber right) => left.CompareTo(right) >= 0;
-
-    public int CompareTo(OrderNumber other)
-    {
-        int byYear = NumberYear.CompareTo(other.NumberYear);
-        return byYear != 0 ? byYear : Number.CompareTo(other.Number);
-    }
 
     /// <summary>
     ///     ნომრის წელი სასწავლო წლის დაწყების თარიღიდან (AcademicYear.StartDate): წლის ბოლო ორი ციფრი

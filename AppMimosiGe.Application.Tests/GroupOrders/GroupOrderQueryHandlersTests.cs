@@ -34,10 +34,10 @@ public sealed class GroupOrderQueryHandlersTests
     private readonly List<GroupOrderData> _orders = [];
     private readonly Mock<IGroupOrdersRepository> _repository = new();
     private readonly Dictionary<int, GroupState> _storedStates = [];
-    private IReadOnlyCollection<int> _printStudentIds = [];
-    private IReadOnlyCollection<int> _printTeacherIds = [];
     private readonly Mock<IStudentContractsRepository> _studentContracts = new();
     private readonly Mock<ITeacherContractsRepository> _teacherContracts = new();
+    private IReadOnlyCollection<int> _printStudentIds = [];
+    private IReadOnlyCollection<int> _printTeacherIds = [];
 
     public GroupOrderQueryHandlersTests()
     {
@@ -68,21 +68,25 @@ public sealed class GroupOrderQueryHandlersTests
             },
             new AcademicYear
             {
-                AyId = 10, AcademicYearName = "2025-2026", StartDate = Day(9, 1).AddYears(-1), FinishDate = Day(9, 1)
+                AyId = 10,
+                AcademicYearName = "2025-2026",
+                StartDate = Day(9, 1).AddYears(-1),
+                FinishDate = Day(9, 1)
             }
         ]);
         _studentContracts.Setup(r => r.GetCourses(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new LookupItemResponse(6, "მათემატიკა")]);
-        _studentContracts.Setup(r => r.GetGroupSizes(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new LookupItemResponse(2, "4-ოთხი"), new LookupItemResponse(3, "2-წყვილი")]);
+        _studentContracts.Setup(r => r.GetGroupSizes(It.IsAny<CancellationToken>())).ReturnsAsync([
+            new LookupItemResponse(2, "4-ოთხი"), new LookupItemResponse(3, "2-წყვილი")
+        ]);
         _studentContracts.Setup(r => r.GetStudentStatuses(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new LookupItemResponse(10, "მეათე")]);
         _groupsRepository.Setup(r => r.GetStudentContracts(11, It.IsAny<CancellationToken>())).ReturnsAsync([
             Contract(20, new StudentContractDetailResponse(1, 6, 2, 8f, 48m, 6m)),
             Contract(21, new StudentContractDetailResponse(2, 6, 3, 8f, 56m, 7m))
         ]);
-        _groupsRepository.Setup(r =>
-                r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+        _groupsRepository
+            .Setup(r => r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
                 ids.ToDictionary(id => id, id => $"მოსწავლე {id}"));
         _groupsRepository.Setup(r => r.GetTeacherContracts(It.IsAny<CancellationToken>()))
@@ -102,6 +106,23 @@ public sealed class GroupOrderQueryHandlersTests
         _storedStates[1] = State(students: [StudentLineRow(91, 22, Day(9, 1), null)]);
     }
 
+    public static TheoryData<GetGroupOrderFormLookupsQuery, string> InvalidParameters =>
+        new()
+        {
+            { Lookups(grpId: 1), nameof(GroupOrderErrors.OrderDateIsRequired) },
+            { Lookups(targetGrpId: 1), nameof(GroupOrderErrors.OrderDateIsRequired) },
+            { Lookups(99), nameof(GroupErrors.AcademicYearNotFound) },
+            { Lookups(courseId: 99), nameof(GroupErrors.CourseNotFound) },
+            { Lookups(groupSizeId: 99), nameof(GroupErrors.GroupSizeNotFound) },
+            { Lookups(studentStatusId: 99), nameof(GroupErrors.StudentStatusNotFound) },
+            { Lookups(orderId: 99), nameof(GroupOrderErrors.GroupOrderNotFound) },
+            { Lookups(orderDate: Day(12, 1), grpId: 99), nameof(GroupOrderErrors.GroupNotFound) },
+            {
+                Lookups(orderDate: Day(12, 1), grpId: 1, targetGrpId: 99),
+                nameof(GroupOrderErrors.TargetGroupNotFound)
+            }
+        };
+
     private static TimeProvider TimeProviderAt(DateTimeOffset now)
     {
         var timeProvider = new Mock<TimeProvider>();
@@ -110,8 +131,7 @@ public sealed class GroupOrderQueryHandlersTests
         return timeProvider.Object;
     }
 
-    private static GroupStudentContractLookupResponse Contract(int scId,
-        params StudentContractDetailResponse[] tariffs)
+    private static GroupStudentContractLookupResponse Contract(int scId, params StudentContractDetailResponse[] tariffs)
     {
         return new GroupStudentContractLookupResponse(scId, $"მოსწავლე {scId}", [.. tariffs]);
     }
@@ -157,8 +177,9 @@ public sealed class GroupOrderQueryHandlersTests
             """{"offset":10,"rowsCount":10,"filterFields":[{"fieldName":"orderType","value":"2"}],"sortByFields":null}""");
 
         // Act
-        Result<GroupOrdersRowsDataResponse> result = await new GetGroupOrdersQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrdersQuery(request), CancellationToken.None);
+        Result<GroupOrdersRowsDataResponse> result =
+            await new GetGroupOrdersQueryHandler(_repository.Object).Handle(new GetGroupOrdersQuery(request),
+                CancellationToken.None);
 
         // Assert
         Assert.Same(rows, result.Value);
@@ -176,8 +197,9 @@ public sealed class GroupOrderQueryHandlersTests
     public async Task GetGroupOrders_InvalidRequest_IsRefusedWithoutReadingTheRows(string request)
     {
         // Act
-        Result<GroupOrdersRowsDataResponse> result = await new GetGroupOrdersQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrdersQuery(request), CancellationToken.None);
+        Result<GroupOrdersRowsDataResponse> result =
+            await new GetGroupOrdersQueryHandler(_repository.Object).Handle(new GetGroupOrdersQuery(request),
+                CancellationToken.None);
 
         // Assert
         AssertError(GroupOrderErrors.FilterSortRequestIsInvalid, result);
@@ -189,14 +211,15 @@ public sealed class GroupOrderQueryHandlersTests
     public async Task GetGroupOrder_Found_ReturnsIt()
     {
         // Arrange
-        var order = new GroupOrderResponse(3, 3, "26.3", Day(11, 20), Day(12, 1), false, 11, 1, null, null, null,
-            null, null, null, "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager", Day(11, 20), null,
-            null, [], [], []);
+        var order = new GroupOrderResponse(3, 3, "26.3", Day(11, 20), Day(12, 1), false, 11, 1, null, null, null, null,
+            null, null, "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager", Day(11, 20), null, null, [],
+            [], []);
         _repository.Setup(r => r.GetOne(3, It.IsAny<CancellationToken>())).ReturnsAsync(order);
 
         // Act
-        Result<GroupOrderResponse> result = await new GetGroupOrderQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderQuery(3), CancellationToken.None);
+        Result<GroupOrderResponse> result =
+            await new GetGroupOrderQueryHandler(_repository.Object).Handle(new GetGroupOrderQuery(3),
+                CancellationToken.None);
 
         // Assert
         Assert.Same(order, result.Value);
@@ -206,8 +229,9 @@ public sealed class GroupOrderQueryHandlersTests
     public async Task GetGroupOrder_Missing_IsNotFound()
     {
         // Act
-        Result<GroupOrderResponse> result = await new GetGroupOrderQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderQuery(99), CancellationToken.None);
+        Result<GroupOrderResponse> result =
+            await new GetGroupOrderQueryHandler(_repository.Object).Handle(new GetGroupOrderQuery(99),
+                CancellationToken.None);
 
         // Assert
         AssertError(GroupOrderErrors.GroupOrderNotFound, result);
@@ -222,8 +246,9 @@ public sealed class GroupOrderQueryHandlersTests
         _repository.Setup(r => r.GetMode(It.IsAny<CancellationToken>())).ReturnsAsync(mode);
 
         // Act
-        Result<GroupOrdersModeResponse> result = await new GetGroupOrdersModeQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrdersModeQuery(), CancellationToken.None);
+        Result<GroupOrdersModeResponse> result =
+            await new GetGroupOrdersModeQueryHandler(_repository.Object).Handle(new GetGroupOrdersModeQuery(),
+                CancellationToken.None);
 
         // Assert
         Assert.Same(mode, result.Value);
@@ -233,8 +258,9 @@ public sealed class GroupOrderQueryHandlersTests
     public async Task GetGroupOrderPrint_Missing_IsNotFound()
     {
         // Act
-        Result<GroupOrderPrintResponse> result = await new GetGroupOrderPrintQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderPrintQuery(99), CancellationToken.None);
+        Result<GroupOrderPrintResponse> result =
+            await new GetGroupOrderPrintQueryHandler(_repository.Object).Handle(new GetGroupOrderPrintQuery(99),
+                CancellationToken.None);
 
         // Assert
         AssertError(GroupOrderErrors.GroupOrderNotFound, result);
@@ -251,15 +277,17 @@ public sealed class GroupOrderQueryHandlersTests
         WithPrintSource(Order(7, orderType, Day(12, 1), 1) with { IsPaused = isPaused, Fields = Fields });
 
         // Act
-        Result<GroupOrderPrintResponse> result = await new GetGroupOrderPrintQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderPrintQuery(7), CancellationToken.None);
+        Result<GroupOrderPrintResponse> result =
+            await new GetGroupOrderPrintQueryHandler(_repository.Object).Handle(new GetGroupOrderPrintQuery(7),
+                CancellationToken.None);
 
         // Assert
         Assert.True(result.IsFailure);
         Assert.Equal(errorCode, result.Error.Code);
         Assert.Equal(ErrorType.Conflict, result.Error.Type);
-        _repository.Verify(r => r.GetPrintNames(It.IsAny<IReadOnlyCollection<int>>(),
-            It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(
+            r => r.GetPrintNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<CancellationToken>()), Times.Never);
     }
 
     //ძველი მნიშვნელობების გარეშე ბრძანება ჯგუფის ბრძანებებს არ კითხულობს
@@ -271,8 +299,9 @@ public sealed class GroupOrderQueryHandlersTests
         WithPrintNames();
 
         // Act
-        Result<GroupOrderPrintResponse> result = await new GetGroupOrderPrintQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderPrintQuery(3), CancellationToken.None);
+        Result<GroupOrderPrintResponse> result =
+            await new GetGroupOrderPrintQueryHandler(_repository.Object).Handle(new GetGroupOrderPrintQuery(3),
+                CancellationToken.None);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -299,8 +328,9 @@ public sealed class GroupOrderQueryHandlersTests
         WithPrintNames();
 
         // Act
-        Result<GroupOrderPrintResponse> result = await new GetGroupOrderPrintQueryHandler(_repository.Object)
-            .Handle(new GetGroupOrderPrintQuery(4), CancellationToken.None);
+        Result<GroupOrderPrintResponse> result =
+            await new GetGroupOrderPrintQueryHandler(_repository.Object).Handle(new GetGroupOrderPrintQuery(4),
+                CancellationToken.None);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -455,8 +485,7 @@ public sealed class GroupOrderQueryHandlersTests
         _storedStates[2] = State();
 
         // Act
-        Result<GroupOrderFormLookupsResponse> result =
-            await HandleLookups(Lookups(11, Day(11, 20), 1, 2));
+        Result<GroupOrderFormLookupsResponse> result = await HandleLookups(Lookups(11, Day(11, 20), 1, 2));
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -522,29 +551,15 @@ public sealed class GroupOrderQueryHandlersTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.SuggestedGroupCode);
-        _repository.Verify(r => r.GetTakenGroupCodes(It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<int?>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(
+            r => r.GetTakenGroupCodes(It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<CancellationToken>()), Times.Never);
     }
-
-    public static TheoryData<GetGroupOrderFormLookupsQuery, string> InvalidParameters =>
-        new()
-        {
-            { Lookups(grpId: 1), nameof(GroupOrderErrors.OrderDateIsRequired) },
-            { Lookups(targetGrpId: 1), nameof(GroupOrderErrors.OrderDateIsRequired) },
-            { Lookups(99), nameof(GroupErrors.AcademicYearNotFound) },
-            { Lookups(courseId: 99), nameof(GroupErrors.CourseNotFound) },
-            { Lookups(groupSizeId: 99), nameof(GroupErrors.GroupSizeNotFound) },
-            { Lookups(studentStatusId: 99), nameof(GroupErrors.StudentStatusNotFound) },
-            { Lookups(orderId: 99), nameof(GroupOrderErrors.GroupOrderNotFound) },
-            { Lookups(orderDate: Day(12, 1), grpId: 99), nameof(GroupOrderErrors.GroupNotFound) },
-            { Lookups(orderDate: Day(12, 1), grpId: 1, targetGrpId: 99), nameof(GroupOrderErrors.TargetGroupNotFound) }
-        };
 
     //query-ის პარამეტრები handler-ში მოწმდება (ValidationDecorator მხოლოდ command-ებს ამოწმებს)
     [Theory]
     [MemberData(nameof(InvalidParameters))]
-    public async Task GetFormLookups_InvalidParameter_IsRefused(GetGroupOrderFormLookupsQuery query,
-        string errorCode)
+    public async Task GetFormLookups_InvalidParameter_IsRefused(GetGroupOrderFormLookupsQuery query, string errorCode)
     {
         // Act
         Result<GroupOrderFormLookupsResponse> result = await HandleLookups(query);
@@ -558,26 +573,26 @@ public sealed class GroupOrderQueryHandlersTests
     {
         _repository.Setup(r => r.GetPrintSource(order.Id, It.IsAny<CancellationToken>())).ReturnsAsync(
             new GroupOrderPrintSource(order,
-                order.OrderType == EGroupOrderType.Initial ? null : new OrderNumber(26, order.Id), Day(11, 20), "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "601", null, "2026-2027",
-                "მათემატიკა", "4-ოთხი", "მეათე"));
+                order.OrderType == EGroupOrderType.Initial ? null : new OrderNumber(26, order.Id), Day(11, 20),
+                "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "601", null, "2026-2027", "მათემატიკა", "4-ოთხი",
+                "მეათე"));
     }
 
     private void WithPrintNames()
     {
         _repository.Setup(r => r.GetPrintNames(It.IsAny<IReadOnlyCollection<int>>(),
-                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .Callback((IReadOnlyCollection<int> teacherIds, IReadOnlyCollection<int> studentIds,
-                CancellationToken _) =>
+                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>())).Callback((
+                IReadOnlyCollection<int> teacherIds, IReadOnlyCollection<int> studentIds, CancellationToken _) =>
             {
                 _printTeacherIds = teacherIds;
                 _printStudentIds = studentIds;
             })
             .ReturnsAsync((IReadOnlyCollection<int> teacherIds, IReadOnlyCollection<int> studentIds,
-                CancellationToken _) => new GroupOrderPrintNames(
-                teacherIds.ToDictionary(id => id, id => $"მასწავლებელი {id}"),
-                new Dictionary<int, string> { [8] = "სქემა 8", [9] = "სქემა 9" },
-                studentIds.ToDictionary(id => id, id => $"მოსწავლე {id}"),
-                new Dictionary<int, string> { [1] = "ორშაბათი" }, new Dictionary<int, string> { [4] = "15:00" },
-                new Dictionary<int, string> { [1] = "ოთახი 1" }));
+                    CancellationToken _) =>
+                new GroupOrderPrintNames(teacherIds.ToDictionary(id => id, id => $"მასწავლებელი {id}"),
+                    new Dictionary<int, string> { [8] = "სქემა 8", [9] = "სქემა 9" },
+                    studentIds.ToDictionary(id => id, id => $"მოსწავლე {id}"),
+                    new Dictionary<int, string> { [1] = "ორშაბათი" }, new Dictionary<int, string> { [4] = "15:00" },
+                    new Dictionary<int, string> { [1] = "ოთახი 1" }));
     }
 }

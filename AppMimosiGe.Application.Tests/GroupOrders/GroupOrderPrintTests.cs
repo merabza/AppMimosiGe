@@ -23,8 +23,7 @@ public sealed class GroupOrderPrintTests
     private static GroupOrderPrintSource Source(GroupOrderData order, string? targetGroupCode = null)
     {
         return new GroupOrderPrintSource(order, new OrderNumber(26, 15), Day(11, 19), "ცოდნის სახლი მიმოსი",
-            "დირექტორი", "ნატალია ჭყონია", "601", targetGroupCode, "2026-2027", "მათემატიკა", "4-ოთხი",
-            "მეათე კლასი");
+            "დირექტორი", "ნატალია ჭყონია", "601", targetGroupCode, "2026-2027", "მათემატიკა", "4-ოთხი", "მეათე კლასი");
     }
 
     private static GroupOrderPrintResponse Build(GroupOrderData order, GroupState? previous = null,
@@ -175,8 +174,7 @@ public sealed class GroupOrderPrintTests
 
         GroupOrderPrintResponse print = Build(order, previous);
 
-        Assert.Equal([new GroupOrderPrintStudentResponse("Beta Bob", 8f, 7m, 56m, null, 8f, 6m, 48m)],
-            print.Students);
+        Assert.Equal([new GroupOrderPrintStudentResponse("Beta Bob", 8f, 7m, 56m, null, 8f, 6m, 48m)], print.Students);
     }
 
     //10: ახალი და ძველი განრიგი, მოსწავლეების ახალი და ძველი საათები და ფასები
@@ -195,8 +193,7 @@ public sealed class GroupOrderPrintTests
             print.DayTimePlaces);
         Assert.Equal([new GroupOrderPrintDayTimePlaceResponse("ორშაბათი", "15:00", 2f, "ოთახი 1")],
             print.PreviousDayTimePlaces);
-        Assert.Equal([new GroupOrderPrintStudentResponse("Beta Bob", 12f, 6m, 72m, null, 8f, 6m, 48m)],
-            print.Students);
+        Assert.Equal([new GroupOrderPrintStudentResponse("Beta Bob", 12f, 6m, 72m, null, 8f, 6m, 48m)], print.Students);
     }
 
     //4: გაყვანის ხაზს ტარიფი არ აქვს, მხოლოდ შენიშვნა
@@ -217,7 +214,10 @@ public sealed class GroupOrderPrintTests
     public void Build_TransferStudents_HasBothGroupsAndTheNewTariffs()
     {
         GroupOrderData order = StudentsOrder(22, EGroupOrderType.TransferStudents, Day(12, 1), 1,
-            StudentLine(12, 20, 7m)) with { TargetGroupId = 2 };
+                StudentLine(12, 20, 7m)) with
+            {
+                TargetGroupId = 2
+            };
 
         GroupOrderPrintResponse print = Build(order, targetGroupCode: "602");
 

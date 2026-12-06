@@ -58,12 +58,12 @@ public sealed class GroupTeacherOrdersTests
         GroupOrderData initial = Initial(new GroupOrderTeacherLine(11, 5, 8, Day(9, 1), Day(12, 15)),
             new GroupOrderTeacherLine(12, 7, 8, Day(12, 15)));
 
-        Assert.Equal(
-        [
-            new GroupTeacherRow(11, 5, 8, Day(9, 1), Day(10, 1)), new GroupTeacherRow(12, 7, 8, Day(12, 15), null),
-            new GroupTeacherRow(51, 6, 9, Day(10, 1), Day(12, 15))
-        ], FoldTeachers(initial,
-            TeacherOrder(2, EGroupOrderType.ChangeTeacher, Day(10, 1), new GroupOrderTeacherLine(51, 6, 9))));
+        Assert.Equal([
+                new GroupTeacherRow(11, 5, 8, Day(9, 1), Day(10, 1)), new GroupTeacherRow(12, 7, 8, Day(12, 15), null),
+                new GroupTeacherRow(51, 6, 9, Day(10, 1), Day(12, 15))
+            ],
+            FoldTeachers(initial,
+                TeacherOrder(2, EGroupOrderType.ChangeTeacher, Day(10, 1), new GroupOrderTeacherLine(51, 6, 9))));
     }
 
     //D190: მოქმედი მასწავლებლის გარეშე ჯგუფს ახალი მასწავლებელი უბრალოდ ენიშნება, დასრულების გარეშე
@@ -106,8 +106,7 @@ public sealed class GroupTeacherOrdersTests
         Assert.Equal(
             [new GroupTeacherRow(11, 5, 8, Day(9, 1), Day(10, 1)), new GroupTeacherRow(61, 5, 9, Day(10, 1), null)],
             FoldTeachers(Initial(),
-                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1),
-                    new GroupOrderTeacherLine(61, 5, 9))));
+                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1), new GroupOrderTeacherLine(61, 5, 9))));
     }
 
     //D189: ახალი სტრიქონი 0-ის სტრიქონის დასრულებას იღებს
@@ -117,10 +116,12 @@ public sealed class GroupTeacherOrdersTests
         GroupOrderData initial = Initial(new GroupOrderTeacherLine(11, 5, 8, Day(9, 1), Day(12, 15)));
 
         Assert.Equal(
-            [new GroupTeacherRow(11, 5, 8, Day(9, 1), Day(10, 1)), new GroupTeacherRow(61, 5, 9, Day(10, 1), Day(12, 15))],
+            [
+                new GroupTeacherRow(11, 5, 8, Day(9, 1), Day(10, 1)),
+                new GroupTeacherRow(61, 5, 9, Day(10, 1), Day(12, 15))
+            ],
             FoldTeachers(initial,
-                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1),
-                    new GroupOrderTeacherLine(61, 5, 9))));
+                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1), new GroupOrderTeacherLine(61, 5, 9))));
     }
 
     //9 ჯგუფის მოქმედ მასწავლებელს ეხება: სხვა მასწავლებელზე და მასწავლებლის გარეშე დღეს არ ესადაგება
@@ -143,8 +144,7 @@ public sealed class GroupTeacherOrdersTests
     {
         Assert.Equal(new GroupOrderNotFitting(2, GroupOrderErrors.SalarySchemeIsAlreadyCurrent),
             NotFitting(Initial(),
-                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1),
-                    new GroupOrderTeacherLine(61, 5, 8))));
+                TeacherOrder(2, EGroupOrderType.ChangeSalaryScheme, Day(10, 1), new GroupOrderTeacherLine(61, 5, 8))));
     }
 
     //D206: a-ზე დაწყებულ მასწავლებლის სტრიქონს ბრძანება a-თი ვერ დაასრულებს: ეს ცვლილება სტრიქონის დამწყებ

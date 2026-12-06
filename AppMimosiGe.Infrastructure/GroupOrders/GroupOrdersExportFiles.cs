@@ -24,8 +24,8 @@ public sealed class GroupOrdersExportFiles(GroupOrdersSettings settings, ILogger
             await stream.FlushAsync(cancellationToken);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                                              or SecurityException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException
+                                              or NotSupportedException or ArgumentException)
         {
             logger.LogError(exception, "Group orders export file {Path} could not be written", path);
             return false;

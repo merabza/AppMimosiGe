@@ -19,7 +19,11 @@ public sealed class GroupCanHaveOrdersRuleTests
     {
         return new GroupOrderData
         {
-            Id = id, OrderType = orderType, OrderDate = Day(9, 1), GroupId = groupId, IsPaused = isPaused
+            Id = id,
+            OrderType = orderType,
+            OrderDate = Day(9, 1),
+            GroupId = groupId,
+            IsPaused = isPaused
         };
     }
 

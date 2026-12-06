@@ -23,21 +23,18 @@ public static class GroupOrderFormLookups
         return new GroupOrderGroupStateResponse(grpId, fields.GroupCode, fields.AcademicYearId, fields.CourseId,
             fields.GroupSizeId, fields.StudentStatusId, state.VoidDate, startDate,
             GroupActivity.IsActiveOn(state, orderDate), startDate is not null,
-            GroupOrderFormulas.WeeklyHours(state.DayTimePlaces, orderDate),
-            [
+            GroupOrderFormulas.WeeklyHours(state.DayTimePlaces, orderDate), [
                 .. state.Teachers.Where(t => GroupActivity.IsRowActiveOn(t.StartDate, t.EndDate, orderDate))
                     .OrderBy(t => t.StartDate).ThenBy(t => t.LineId).Select(t =>
                         new GroupTeacherResponse(t.LineId, t.TeacherContractId, t.SalarySchemaId, t.StartDate,
                             t.EndDate))
-            ],
-            [
+            ], [
                 .. ActiveStudents(state, orderDate)
                     .OrderBy(s => studentNames[s.StudentContractId], StringComparer.Ordinal).ThenBy(s => s.LineId)
                     .Select(s => new GroupStudentResponse(s.LineId, s.StudentContractId,
                         studentNames[s.StudentContractId], s.FourWeekHours, s.FourWeekFee, s.OneHourFee,
                         s.HoursCoefficient, s.StartDate, s.EndDate, s.Note))
-            ],
-            [
+            ], [
                 .. state.DayTimePlaces.Where(d => GroupActivity.IsRowActiveOn(d.StartDate, d.EndDate, orderDate))
                     .OrderBy(d => d.WeekDayId).ThenBy(d => d.LineId).Select(d =>
                         new GroupDayTimePlaceResponse(d.LineId, d.WeekDayId, d.LessonStartTimeId, d.HoursCount,
@@ -63,8 +60,7 @@ public static class GroupOrderFormLookups
         List<GroupOrderStudentTariffResponse> tariffs = [];
         foreach (GroupStudentContractLookupResponse contract in contracts)
         {
-            if (GroupOrderTariffDefaults.StudentTariff(ContractTariffs(contract), courseId, groupSizeId) is
-                { } tariff)
+            if (GroupOrderTariffDefaults.StudentTariff(ContractTariffs(contract), courseId, groupSizeId) is { } tariff)
             {
                 tariffs.Add(ToResponse(contract.ScId, tariff));
             }

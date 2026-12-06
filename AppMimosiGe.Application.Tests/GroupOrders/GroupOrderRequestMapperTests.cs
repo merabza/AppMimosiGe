@@ -49,7 +49,11 @@ public sealed class GroupOrderRequestMapperTests
     {
         return new GroupOrderDayTimePlaceRequest
         {
-            Id = id, WeekDayId = 2, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1
+            Id = id,
+            WeekDayId = 2,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1
         };
     }
 
@@ -74,7 +78,7 @@ public sealed class GroupOrderRequestMapperTests
     [Fact]
     public void IsPaused_CreateOrderWithoutTeacher_IsTrue()
     {
-        Assert.True(GroupOrderRequestMapper.IsPaused(CreateRequest(teachers: [])));
+        Assert.True(GroupOrderRequestMapper.IsPaused(CreateRequest([])));
     }
 
     [Fact]
@@ -108,8 +112,7 @@ public sealed class GroupOrderRequestMapperTests
     [Fact]
     public void LinesBelongToOrder_ItsOwnAndNewLines_IsTrue()
     {
-        GroupOrderRequest request = CreateRequest(
-            [new GroupOrderTeacherRequest { Id = 101, TeacherContractId = 5 }],
+        GroupOrderRequest request = CreateRequest([new GroupOrderTeacherRequest { Id = 101, TeacherContractId = 5 }],
             [Student(202, 21), Student(0, 22)], [DayTimePlace(301)]);
 
         Assert.True(GroupOrderRequestMapper.LinesBelongToOrder(request, StoredOrder()));
@@ -188,8 +191,7 @@ public sealed class GroupOrderRequestMapperTests
     {
         GroupOrderRequest request = CreateRequest([new GroupOrderTeacherRequest { TeacherContractId = 5 }]);
 
-        GroupOrderData data =
-            GroupOrderRequestMapper.ToData(request, 7, 3, new Dictionary<int, int> { [5] = 9 });
+        GroupOrderData data = GroupOrderRequestMapper.ToData(request, 7, 3, new Dictionary<int, int> { [5] = 9 });
 
         Assert.Equal(9, Assert.Single(data.Teachers).SalarySchemaId);
     }

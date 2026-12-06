@@ -39,6 +39,7 @@ namespace AppMimosiGe.Application.Tests.GroupOrders;
 //ნაბიჯი ახალი კონტექსტითაა, როგორც ცალკე მოთხოვნა. დღეს 24.11.2026 16:30
 public sealed class GroupOrdersModeScenarioTests : IDisposable
 {
+    private static readonly DateTime Now = new(2026, 11, 24, 16, 30, 0, DateTimeKind.Unspecified);
     private readonly Mock<IUserClaimRights> _claimRights = new();
     private readonly Mock<ICurrentUser> _currentUser = new();
 
@@ -47,7 +48,6 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
 
     private readonly DbContextOptions<MimosiGeDbContext> _options = NewDatabase();
     private readonly GroupOrdersSettings _settings;
-    private static readonly DateTime Now = new(2026, 11, 24, 16, 30, 0, DateTimeKind.Unspecified);
     private readonly TimeProvider _timeProvider = TimeProvider(Now);
 
     //ჯგუფი 1 ("605") 01.09-იდან მოქმედია, ორი გაკვეთილით; ჯგუფ 2-ს ("606") მასწავლებელი 10.11-ს დაუსრულდა და საწყისს
@@ -130,9 +130,8 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
     {
         await using MimosiGeDbContext context = NewContext();
         Result<SwitchToGroupEditingResponse> result = await new SwitchToGroupEditingCommandHandler(
-                new GroupOrdersRepository(context), ExportFiles(), _settings, UnitOfWork(context),
-                _currentUser.Object, _timeProvider)
-            .Handle(new SwitchToGroupEditingCommand(), CancellationToken.None);
+            new GroupOrdersRepository(context), ExportFiles(), _settings, UnitOfWork(context), _currentUser.Object,
+            _timeProvider).Handle(new SwitchToGroupEditingCommand(), CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         return result.Value;
     }
@@ -170,35 +169,78 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
         using MimosiGeDbContext context = NewContext();
         return new
         {
-            Groups = context.Groups.OrderBy(g => g.GrpId).Select(g => new
-            {
-                g.GrpId, g.AcademicYearId, g.GroupCode, g.CourseId, g.GroupSizeId, g.StudentStatusId, g.VoidDate,
-                g.DirtyLessons
-            }).ToList(),
-            Teachers = context.GroupsByTeachers.OrderBy(t => t.Id)
-                .Select(t => new { t.Id, t.GroupId, t.TeacherContractId, t.SalarySchemaId, t.StartDate, t.EndDate })
-                .ToList(),
-            Students = context.GroupsByStudents.OrderBy(s => s.GbsId).Select(s => new
-            {
-                s.GbsId, s.GroupId, s.StudentContractId, s.FourWeekHours, s.FourWeekFee, s.OneHourFee,
-                s.HoursCoefficient, s.Note, s.StartDate, s.EndDate
-            }).ToList(),
-            DayTimePlaces = context.GroupDayTimePlaces.OrderBy(d => d.GdtpId).Select(d => new
-            {
-                d.GdtpId, d.GroupId, d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId, d.StartDate,
-                d.EndDate
-            }).ToList(),
+            Groups =
+                context.Groups.OrderBy(g => g.GrpId).Select(g => new
+                {
+                    g.GrpId,
+                    g.AcademicYearId,
+                    g.GroupCode,
+                    g.CourseId,
+                    g.GroupSizeId,
+                    g.StudentStatusId,
+                    g.VoidDate,
+                    g.DirtyLessons
+                }).ToList(),
+            Teachers =
+                context.GroupsByTeachers.OrderBy(t => t.Id).Select(t =>
+                    new
+                    {
+                        t.Id,
+                        t.GroupId,
+                        t.TeacherContractId,
+                        t.SalarySchemaId,
+                        t.StartDate,
+                        t.EndDate
+                    }).ToList(),
+            Students =
+                context.GroupsByStudents.OrderBy(s => s.GbsId).Select(s => new
+                {
+                    s.GbsId,
+                    s.GroupId,
+                    s.StudentContractId,
+                    s.FourWeekHours,
+                    s.FourWeekFee,
+                    s.OneHourFee,
+                    s.HoursCoefficient,
+                    s.Note,
+                    s.StartDate,
+                    s.EndDate
+                }).ToList(),
+            DayTimePlaces =
+                context.GroupDayTimePlaces.OrderBy(d => d.GdtpId).Select(d => new
+                {
+                    d.GdtpId,
+                    d.GroupId,
+                    d.WeekDayId,
+                    d.LessonStartTimeId,
+                    d.HoursCount,
+                    d.RoomId,
+                    d.StartDate,
+                    d.EndDate
+                }).ToList(),
             Lessons = context.Lessons.OrderBy(l => l.Id).Select(l => new
             {
-                l.Id, l.GroupId, l.LessonDt, l.TeacherContractId, l.SalarySchemaId, l.FourWeekHours,
-                l.LessonStatusId, l.TeoMinDate, l.TeoMaxDate
+                l.Id,
+                l.GroupId,
+                l.LessonDt,
+                l.TeacherContractId,
+                l.SalarySchemaId,
+                l.FourWeekHours,
+                l.LessonStatusId,
+                l.TeoMinDate,
+                l.TeoMaxDate
             }).ToList(),
             LessonStudents = context.LessonsByStudents.OrderBy(s => s.Id).Select(s => new
             {
-                s.Id, s.LessonId, s.StudentContractId, s.GroupByStudentId, s.HoursCount, s.Present
+                s.Id,
+                s.LessonId,
+                s.StudentContractId,
+                s.GroupByStudentId,
+                s.HoursCount,
+                s.Present
             }).ToList(),
-            Contracts = context.StudentContracts.OrderBy(s => s.ScId).Select(s => new { s.ScId, s.DirtyNextPayDate })
-                .ToList()
+            Contracts = context.StudentContracts.OrderBy(s => s.ScId)
+                .Select(s => new { s.ScId, s.DirtyNextPayDate }).ToList()
         };
     }
 
@@ -207,8 +249,7 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
         using MimosiGeDbContext context = NewContext();
         return
         [
-            .. context.GroupOrders.OrderBy(o => o.Id).ToList()
-                .Select(o => (o.Id, o.OrderType, o.GroupId, o.Number))
+            .. context.GroupOrders.OrderBy(o => o.Id).ToList().Select(o => (o.Id, o.OrderType, o.GroupId, o.Number))
         ];
     }
 
@@ -251,8 +292,7 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
 
         //შემოწმება: ჯგუფი 1 საწყისს 01.09-ით მიიღებს, ჯგუფი 2 ვერა; არაფერი იცვლება
         SwitchToGroupOrdersResponse check = await SwitchToOrders(true);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrdersSwitchGroupResponse(1, "605", Day(9, 1)),
             new GroupOrdersSwitchGroupResponse(2, "606", null)
         ], check.Groups);
@@ -263,7 +303,7 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
         SwitchToGroupOrdersResponse switched = await SwitchToOrders(false);
         Assert.True(switched.Switched);
         (int initialId, _, _, _) = Assert.Single(StoredOrders());
-        Assert.Equal([(initialId, EGroupOrderType.Initial, (int?)1, (int?)null)], StoredOrders());
+        Assert.Equal([(initialId, EGroupOrderType.Initial, 1, null)], StoredOrders());
         AssertLinks(1, 4, initialId);
         AssertLinks(2, 0);
         Assert.Equal(new GroupOrdersModeResponse(true, Day(11, 24), "admin", Now), await StoredMode());
@@ -286,22 +326,22 @@ public sealed class GroupOrdersModeScenarioTests : IDisposable
         using (var document = JsonDocument.Parse(file))
         {
             Assert.Equal([(initialId, 0), (paused, 1)],
-                document.RootElement.GetProperty("Orders").EnumerateArray()
-                    .Select(o => (o.GetProperty("Id").GetInt32(), o.GetProperty("OrderType").GetInt32())));
+                document.RootElement.GetProperty("Orders").EnumerateArray().Select(o =>
+                    (o.GetProperty("Id").GetInt32(), o.GetProperty("OrderType").GetInt32())));
         }
 
         //ფაილის გადმოწერა
-        Result<GroupOrdersExportFile> download = await new GetGroupOrdersExportFileQueryHandler(ExportFiles(),
-            _settings).Handle(new GetGroupOrdersExportFileQuery(editing.FileName), CancellationToken.None);
+        Result<GroupOrdersExportFile> download =
+            await new GetGroupOrdersExportFileQueryHandler(ExportFiles(), _settings).Handle(
+                new GetGroupOrdersExportFileQuery(editing.FileName), CancellationToken.None);
         Assert.Equal(file, download.Value.Content);
 
         //ხელახალი გადასვლა: მხოლოდ საწყისი ბრძანებები; ახალი ნომერი მთვლელიდან გრძელდება
         Assert.True((await SwitchToOrders(false)).Switched);
         AssertLinks(1, 4, StoredOrders().Single(o => o.OrderType == EGroupOrderType.Initial).Id);
         int pausedAgain = await CreatePausedOrder("608");
-        Assert.Equal([EGroupOrderType.Initial, EGroupOrderType.CreateGroup],
-            StoredOrders().Select(o => o.OrderType));
-        Assert.Equal((int?)2, StoredOrders().Single(o => o.Id == pausedAgain).Number);
+        Assert.Equal([EGroupOrderType.Initial, EGroupOrderType.CreateGroup], StoredOrders().Select(o => o.OrderType));
+        Assert.Equal(2, StoredOrders().Single(o => o.Id == pausedAgain).Number);
         Assert.Equal([(26, 2)], StoredCounters());
         Assert.Equivalent(before, Snapshot(), true);
     }

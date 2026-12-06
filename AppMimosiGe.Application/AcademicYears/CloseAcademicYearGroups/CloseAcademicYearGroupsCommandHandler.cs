@@ -129,8 +129,8 @@ public sealed class CloseAcademicYearGroupsCommandHandler(
         foreach (GroupToClose groupToClose in groups)
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            if (await CloseByOrder(scope.ServiceProvider, groupToClose, closing, dryRun, closed,
-                    cancellationToken) is not { } error)
+            if (await CloseByOrder(scope.ServiceProvider, groupToClose, closing, dryRun, closed, cancellationToken) is
+                not { } error)
             {
                 continue;
             }
@@ -148,8 +148,8 @@ public sealed class CloseAcademicYearGroupsCommandHandler(
     //ჯგუფის დახურვა ბრძანება 7-ით C2-ის გზით (GroupOrderSaveSteps: თარიღი და უფლება, გადათამაშება, წესები და
     //ჩაწერა) და გენერატორი იმავე ტრანზაქციაში, როგორც ჯგუფების რეჟიმში. ბრძანებას დახურული წლის ნომერი აქვს (D197).
     //აბრუნებს მიზეზს, ან null-ს: ჯგუფი დაიხურა (closed-ს დაემატა) ან ამასობაში წაიშალა
-    private async Task<Error?> CloseByOrder(IServiceProvider services, GroupToClose groupToClose,
-        OrdersClosing closing, bool dryRun, List<CloseGroupResponse> closed, CancellationToken cancellationToken)
+    private async Task<Error?> CloseByOrder(IServiceProvider services, GroupToClose groupToClose, OrdersClosing closing,
+        bool dryRun, List<CloseGroupResponse> closed, CancellationToken cancellationToken)
     {
         var lessonGenerator = services.GetRequiredService<ILessonGeneratorRepository>();
         var groupUnitOfWork = services.GetRequiredService<IUnitOfWork>();
@@ -219,9 +219,8 @@ public sealed class CloseAcademicYearGroupsCommandHandler(
         return new CloseGroupResponse(groupToClose.GrpId, groupToClose.GroupCode, groupToClose.CourseName,
             closing.PreviousVoidDate, closing.OpenTeacherRowsCount, closing.OpenStudentRowsCount,
             closing.OpenScheduleRowsCount,
-            closing.DeletedLessonsCharges(generation.Changes
-                .Where(c => c.Action == LessonGeneratorMapper.DeleteAction).Select(c => c.LessonId).OfType<int>()),
-            generation);
+            closing.DeletedLessonsCharges(generation.Changes.Where(c => c.Action == LessonGeneratorMapper.DeleteAction)
+                .Select(c => c.LessonId).OfType<int>()), generation);
     }
 
     //ვალიდატორის შეცდომა თავისი ყველა შეცდომის ტექსტით

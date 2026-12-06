@@ -25,7 +25,9 @@ public sealed class GetDeclarationFileQueryHandler(ISalaryRepository repository)
         var from = new DateTime(month.Year, month.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
         List<DeclarationFileRow> rows =
             await repository.GetDeclarationFileRows(from, from.AddMonths(1), cancellationToken);
-        return new SalaryFile(SalaryFilesGenerator.DeclarationFileName(from),
-            SalaryFilesGenerator.DeclarationFile(rows));
+        return request.Xml
+            ? new SalaryFile(DeclarationXmlFileGenerator.FileName(from), DeclarationXmlFileGenerator.File(rows))
+            : new SalaryFile(SalaryFilesGenerator.DeclarationFileName(from),
+                SalaryFilesGenerator.DeclarationFile(rows));
     }
 }

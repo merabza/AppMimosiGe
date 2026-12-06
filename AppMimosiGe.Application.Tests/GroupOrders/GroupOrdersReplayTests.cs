@@ -83,8 +83,7 @@ public sealed class GroupOrdersReplayTests
 
         GroupOrdersReplayResult result = Fits(null, earlier, AInitial, later);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(10, 15)), StudentLineRow(22, 30, Day(9, 1), null),
             StudentLineRow(62, 20, Day(10, 15), Day(11, 1), 7m), StudentLineRow(61, 20, Day(11, 1), null, 8m)
         ], result.States[A].Students);
@@ -97,8 +96,8 @@ public sealed class GroupOrdersReplayTests
         GroupOrderData feeChange = Students(10, EGroupOrderType.ChangeStudentFees, 11, 1, A, StudentLine(61, 20, 7m));
         GroupOrderData removal = Students(11, EGroupOrderType.RemoveStudents, 11, 15, A, RemovalLine(62, 20));
 
-        GroupOrdersReplayResult result =
-            GroupOrdersReplay.Run(removal, removal with { OrderDate = Day(10, 15) }, [AInitial, feeChange, removal]);
+        GroupOrdersReplayResult result = GroupOrdersReplay.Run(removal, removal with { OrderDate = Day(10, 15) },
+            [AInitial, feeChange, removal]);
 
         Assert.Equal(new GroupOrderNotFitting(10, GroupOrderErrors.StudentIsNotInGroup), result.NotFitting);
     }
@@ -149,8 +148,7 @@ public sealed class GroupOrdersReplayTests
 
         GroupOrdersReplayResult result = Fits(earlier, null, AInitial, earlier, later);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(11, 1)), StudentLineRow(22, 30, Day(9, 1), null),
             StudentLineRow(62, 20, Day(11, 1), null, 8m)
         ], result.States[A].Students);
@@ -188,8 +186,7 @@ public sealed class GroupOrdersReplayTests
         GroupOrdersReplayResult result = Fits(null, feeChange, AInitial, BInitial, CInitial, AToB, BToC);
 
         Assert.Equal([A, B, C], result.AffectedGroupIds.Order());
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(9, 15)), StudentLineRow(22, 30, Day(9, 1), null),
             StudentLineRow(61, 20, Day(9, 15), Day(10, 1), 7m)
         ], result.States[A].Students);
@@ -235,8 +232,7 @@ public sealed class GroupOrdersReplayTests
 
         Assert.Equal([B], result.AffectedGroupIds);
         Assert.Equal([B], result.States.Keys);
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(31, 40, Day(9, 1), null), StudentLineRow(71, 20, Day(10, 1), Day(11, 1)),
             StudentLineRow(62, 20, Day(11, 1), Day(12, 15), 8m)
         ], result.States[B].Students);
@@ -337,8 +333,7 @@ public sealed class GroupOrdersReplayTests
     {
         GroupOrderData after = At(20, afterMonth, afterDay, A);
 
-        Assert.Equal([A, B],
-            Affected(At(20, beforeMonth, beforeDay, A), after, after, Transfer(10, 11, 1, A, B)));
+        Assert.Equal([A, B], Affected(At(20, beforeMonth, beforeDay, A), after, after, Transfer(10, 11, 1, A, B)));
     }
 
     //D-ს B-ის 20.10-ის გადაყვანა უკავშირებს: B პირდაპირ 01.11-იდანაა შეხებული, C-ის გავლით კი 15.10-იდან

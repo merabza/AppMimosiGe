@@ -30,19 +30,19 @@ public static class GroupOrderEffects
             (EGroupOrderType.Initial or EGroupOrderType.CreateGroup, _) => GroupOrderErrors.CreateOrderCannotHaveGroup,
             //ჯგუფის შექმნამდე, ანუ მის დაწყებამდე, სხვა ბრძანება არ ესადაგება (D190)
             (_, null) => GroupOrderErrors.OrderIsBeforeGroupStart,
-            (_, { } closed) when GroupActivity.IsClosedOn(closed, order.OrderDate) =>
-                GroupOrderErrors.GroupIsClosedOnOrderDate,
+            (_, { } closed) when GroupActivity.IsClosedOn(closed, order.OrderDate) => GroupOrderErrors
+                .GroupIsClosedOnOrderDate,
             (EGroupOrderType.ChangeTeacher, { } created) => GroupTeacherOrderEffects.ChangeTeacher(created, order),
             (EGroupOrderType.AddStudents, { } created) => GroupStudentOrderEffects.AddStudents(created, order),
             (EGroupOrderType.RemoveStudents, { } created) => GroupStudentOrderEffects.RemoveStudents(created, order),
             (EGroupOrderType.CloseGroup, { } created) => CloseGroup(created, order),
-            (EGroupOrderType.ChangeStudentFees, { } created) =>
-                GroupStudentOrderEffects.ChangeStudentFees(created, order),
-            (EGroupOrderType.ChangeSalaryScheme, { } created) =>
-                GroupTeacherOrderEffects.ChangeSalaryScheme(created, order),
+            (EGroupOrderType.ChangeStudentFees, { } created) => GroupStudentOrderEffects.ChangeStudentFees(created,
+                order),
+            (EGroupOrderType.ChangeSalaryScheme, { } created) => GroupTeacherOrderEffects.ChangeSalaryScheme(created,
+                order),
             (EGroupOrderType.ChangeSchedule, { } created) => GroupScheduleOrderEffects.ChangeSchedule(created, order),
-            (EGroupOrderType.ChangeWeeklyHours, { } created) =>
-                GroupScheduleOrderEffects.ChangeWeeklyHours(created, order),
+            (EGroupOrderType.ChangeWeeklyHours, { } created) => GroupScheduleOrderEffects.ChangeWeeklyHours(created,
+                order),
             _ => throw new ArgumentOutOfRangeException(nameof(order), order.OrderType, "Unknown group order type")
         };
     }

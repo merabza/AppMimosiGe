@@ -89,7 +89,8 @@ public static class GroupStateWriter
         Func<int, TEntity> create, Action<TEntity, TRow> write)
     {
         HashSet<int> lineIds = [.. rows.Select(rowLineId)];
-        List<TEntity> removed = [.. entities.Where(x => entityLineId(x) is not { } lineId || !lineIds.Contains(lineId))];
+        List<TEntity> removed =
+            [.. entities.Where(x => entityLineId(x) is not { } lineId || !lineIds.Contains(lineId))];
         Dictionary<int, TEntity> kept = entities.Except(removed).ToDictionary(x => entityLineId(x)!.Value);
         foreach (TRow row in rows)
         {

@@ -20,8 +20,8 @@ public static class StudentLessonOverlapsRule
     {
         return
         [
-            .. lessons.Where(l => l.Start < end && start < l.End).OrderBy(l => l.Start)
-                .ThenBy(l => l.StudentContractId).ThenBy(l => l.LessonId)
+            .. lessons.Where(l => l.Start < end && start < l.End).OrderBy(l => l.Start).ThenBy(l => l.StudentContractId)
+                .ThenBy(l => l.LessonId)
         ];
     }
 }

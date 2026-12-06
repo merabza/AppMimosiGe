@@ -32,10 +32,10 @@ public sealed class GroupOrdersSwitchChecksTests
     {
         GroupStudentRow student = new(2, studentContractId, 8f, 48m, 6m, 1f, null, Day(9, 1), null);
         return State(teachers: [new GroupTeacherRow(1, teacherContractId, 8, Day(9, 1), teacherEndDate)],
-            students: students ?? [student]) with
-        {
-            Fields = Fields with { GroupCode = groupCode }
-        };
+                students: students ?? [student]) with
+            {
+                Fields = Fields with { GroupCode = groupCode }
+            };
     }
 
     private static List<GroupOrdersSwitchViolation> Overlaps(Dictionary<int, GroupState> groups,
@@ -62,19 +62,15 @@ public sealed class GroupOrdersSwitchChecksTests
     [Fact]
     public async Task ValidationViolations_RowErrorsOfTheRealValidator_NameTheRowAndItsStart()
     {
-        GroupState state = State(
-            teachers: [new GroupTeacherRow(1, 5, 8, Day(9, 2), Day(9, 2))],
-            students:
-            [
-                new GroupStudentRow(2, 20, 8f, 48m, 6m, 1f, null, Day(9, 1), null),
-                new GroupStudentRow(3, 21, 8f, 0m, 6m, 1f, null, Day(9, 3), null)
-            ],
-            dayTimePlaces: [new GroupDayTimePlaceRow(4, 1, 4, 0f, 1, Day(9, 4), null)]);
+        GroupState state = State(teachers: [new GroupTeacherRow(1, 5, 8, Day(9, 2), Day(9, 2))], students:
+        [
+            new GroupStudentRow(2, 20, 8f, 48m, 6m, 1f, null, Day(9, 1), null),
+            new GroupStudentRow(3, 21, 8f, 0m, 6m, 1f, null, Day(9, 3), null)
+        ], dayTimePlaces: [new GroupDayTimePlaceRow(4, 1, 4, 0f, 1, Day(9, 4), null)]);
 
         List<GroupOrdersSwitchViolation> violations = await Validate(state);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             (GroupErrors.EndDateMustBeAfterStartDate.Code, (DateTime?)Day(9, 2), "მასწავლებელი 5"),
             (GroupErrors.FeeMustBePositive.Code, Day(9, 3), "მოსწავლე 21"),
             (GroupErrors.HoursCountMustBePositive.Code, Day(9, 4), "ორშაბათი 15:00")
@@ -123,10 +119,7 @@ public sealed class GroupOrdersSwitchChecksTests
     [Fact]
     public void TimesOverlaps_TeacherOverlapGoingOnAtD0_IsAViolationOfTheCheckedGroup()
     {
-        Dictionary<int, GroupState> groups = new()
-        {
-            [1] = Group("601"), [2] = Group("602", studentContractId: 21)
-        };
+        Dictionary<int, GroupState> groups = new() { [1] = Group("601"), [2] = Group("602", studentContractId: 21) };
 
         GroupOrdersSwitchViolation violation = Assert.Single(Overlaps(groups, 1));
 
@@ -145,8 +138,7 @@ public sealed class GroupOrdersSwitchChecksTests
     {
         Dictionary<int, GroupState> groups = new()
         {
-            [1] = Group("601"),
-            [2] = Group("602", studentContractId: 21, teacherEndDate: Day(endMonth, endDay))
+            [1] = Group("601"), [2] = Group("602", studentContractId: 21, teacherEndDate: Day(endMonth, endDay))
         };
 
         Assert.Equal(blocks, Overlaps(groups, 1).Count == 1);
@@ -162,8 +154,8 @@ public sealed class GroupOrdersSwitchChecksTests
 
         Assert.Equal((nameof(GroupErrors.StudentTimesOverlap), (DateTime?)Day(9, 1), "მოსწავლე 20"),
             (violation.Rule.Code, violation.Date, violation.Row));
-        Assert.Contains("მოსწავლე 20 — ჯგუფი 602, ორშაბათი 15:00–17:00, 01.09.2026-დან",
-            violation.Rule.Description, StringComparison.Ordinal);
+        Assert.Contains("მოსწავლე 20 — ჯგუფი 602, ორშაბათი 15:00–17:00, 01.09.2026-დან", violation.Rule.Description,
+            StringComparison.Ordinal);
     }
 
     //D201: ჯგუფი, რომელსაც მოსწავლე არ ჰყავს, მასწავლებლის დროს არ იკავებს
@@ -184,8 +176,7 @@ public sealed class GroupOrdersSwitchChecksTests
 
         List<GroupOrdersSwitchViolation> violations = Overlaps(groups, 2, 1);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             (2, nameof(GroupErrors.TeacherTimesOverlap)), (2, nameof(GroupErrors.TeacherTimesOverlap)),
             (2, nameof(GroupErrors.StudentTimesOverlap)), (2, nameof(GroupErrors.StudentTimesOverlap)),
             (1, nameof(GroupErrors.TeacherTimesOverlap)), (1, nameof(GroupErrors.TeacherTimesOverlap)),

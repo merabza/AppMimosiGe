@@ -39,9 +39,8 @@ public sealed class GetGroupOrderPrintQueryHandler(IGroupOrdersRepository reposi
         GroupState? previous = GroupOrderPrint.ShowsPreviousState(order.OrderType)
             ? await PreviousState(order, cancellationToken)
             : null;
-        GroupOrderPrintNames names = await repository.GetPrintNames(
-            GroupOrderPrint.TeacherContractIds(order, previous), GroupOrderPrint.StudentContractIds(order),
-            cancellationToken);
+        GroupOrderPrintNames names = await repository.GetPrintNames(GroupOrderPrint.TeacherContractIds(order, previous),
+            GroupOrderPrint.StudentContractIds(order), cancellationToken);
         return GroupOrderPrint.Build(source, previous, names);
     }
 
@@ -49,8 +48,7 @@ public sealed class GetGroupOrderPrintQueryHandler(IGroupOrdersRepository reposi
     //მოწმდება, ამიტომ ის ყოველთვის ესადაგება; 2–10 ბრძანებას ყოველთვის აქვს ჯგუფი, რომელიც მასზე ადრეა შექმნილი
     private async Task<GroupState> PreviousState(GroupOrderData order, CancellationToken cancellationToken)
     {
-        int groupId = order.GroupId ??
-                      throw new InvalidOperationException($"Group order {order.Id} has no group");
+        int groupId = order.GroupId ?? throw new InvalidOperationException($"Group order {order.Id} has no group");
         List<GroupOrderData> orders = await repository.GetLinkedOrders([groupId], cancellationToken);
         GroupOrdersFoldResult fold = GroupStatesBeforeOrder.Run(orders, order.OrderDate, order.Id);
         return fold.States.TryGetValue(groupId, out GroupState? state)

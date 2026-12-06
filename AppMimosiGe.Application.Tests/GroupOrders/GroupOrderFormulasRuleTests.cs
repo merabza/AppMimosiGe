@@ -15,21 +15,23 @@ public sealed class GroupOrderFormulasRuleTests
 {
     private static readonly DateTime D0 = Day(10, 1);
 
-    public static TheoryData<decimal, bool> Fees => new()
-    {
-        { 48m, false },
-        { 48.01m, false },
-        { 47.99m, false },
-        { 48.0101m, true },
-        { 50m, true }
-    };
+    public static TheoryData<decimal, bool> Fees =>
+        new()
+        {
+            { 48m, false },
+            { 48.01m, false },
+            { 47.99m, false },
+            { 48.0101m, true },
+            { 50m, true }
+        };
 
-    public static TheoryData<decimal, decimal, float, string> FeeMismatches => new()
-    {
-        { 50m, 6m, 8f, "4 კვირის გადასახადი 50, უნდა იყოს 6 × 8 = 48" },
-        //ფასი 2-ზე მეტი ათწილადით (D58): 16.6667 × 12 = 200.0004
-        { 210m, 16.6667m, 12f, "4 კვირის გადასახადი 210, უნდა იყოს 16.67 × 12 = 200" }
-    };
+    public static TheoryData<decimal, decimal, float, string> FeeMismatches =>
+        new()
+        {
+            { 50m, 6m, 8f, "4 კვირის გადასახადი 50, უნდა იყოს 6 × 8 = 48" },
+            //ფასი 2-ზე მეტი ათწილადით (D58): 16.6667 × 12 = 200.0004
+            { 210m, 16.6667m, 12f, "4 კვირის გადასახადი 210, უნდა იყოს 16.67 × 12 = 200" }
+        };
 
     //მოსწავლე საათის ფასით 6
     private static GroupStudentRow Student(float fourWeekHours, decimal fourWeekFee, DateTime startDate,
@@ -52,8 +54,8 @@ public sealed class GroupOrderFormulasRuleTests
             transitionDate ?? D0);
     }
 
-    private static GroupOrderFormulaViolation Violation(EGroupOrderFormula formula, GroupStudentRow row,
-        DateTime date, float weeklyHours)
+    private static GroupOrderFormulaViolation Violation(EGroupOrderFormula formula, GroupStudentRow row, DateTime date,
+        float weeklyHours)
     {
         return new GroupOrderFormulaViolation(formula, Fields.GroupCode, row, date, weeklyHours);
     }
@@ -94,8 +96,8 @@ public sealed class GroupOrderFormulasRuleTests
     {
         DateTime[] expected = isFound ? [D0] : [];
 
-        IReadOnlyList<GroupOrderFormulaViolation> violations =
-            Find([Student(10f, 60m, Day(9, 1), Day(month, day))], [Schedule(2f, Day(9, 1))]);
+        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([Student(10f, 60m, Day(9, 1), Day(month, day))],
+            [Schedule(2f, Day(9, 1))]);
 
         Assert.Equal(expected, violations.Select(v => v.Date));
     }
@@ -106,8 +108,8 @@ public sealed class GroupOrderFormulasRuleTests
     {
         GroupStudentRow late = Student(10f, 60m, Day(11, 1), lineId: 5, studentContractId: 30);
 
-        IReadOnlyList<GroupOrderFormulaViolation> violations =
-            Find([Student(8f, 48m, Day(9, 1)), late], [Schedule(2f, Day(9, 1))]);
+        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([Student(8f, 48m, Day(9, 1)), late],
+            [Schedule(2f, Day(9, 1))]);
 
         Assert.Equal([Violation(EGroupOrderFormula.Hours, late, Day(11, 1), 2f)], violations);
     }
@@ -118,8 +120,7 @@ public sealed class GroupOrderFormulasRuleTests
     {
         GroupStudentRow row = Student(8f, 48m, Day(9, 1));
 
-        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([row],
-        [
+        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([row], [
             Schedule(2f, Day(9, 1), Day(11, 15)), Schedule(3f, Day(11, 15), Day(12, 1), 4),
             Schedule(2f, Day(12, 1), lineId: 5)
         ]);
@@ -134,8 +135,8 @@ public sealed class GroupOrderFormulasRuleTests
     {
         GroupStudentRow row = Student(12f, 72m, Day(9, 1), hoursCoefficient: 1.5f);
 
-        IReadOnlyList<GroupOrderFormulaViolation> violations =
-            Find([row], [Schedule(1f, Day(9, 1)), Schedule(1f, Day(9, 1), Day(11, 1), 4)]);
+        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([row],
+            [Schedule(1f, Day(9, 1)), Schedule(1f, Day(9, 1), Day(11, 1), 4)]);
 
         Assert.Equal([Violation(EGroupOrderFormula.Hours, row, Day(11, 1), 1f)], violations);
     }
@@ -179,8 +180,8 @@ public sealed class GroupOrderFormulasRuleTests
     {
         EGroupOrderFormula[] expected = isFound ? [EGroupOrderFormula.Hours] : [];
 
-        IReadOnlyList<GroupOrderFormulaViolation> violations =
-            Find([Student(fourWeekHours, 48m, Day(9, 1))], [Schedule(2f, Day(9, 1))]);
+        IReadOnlyList<GroupOrderFormulaViolation> violations = Find([Student(fourWeekHours, 48m, Day(9, 1))],
+            [Schedule(2f, Day(9, 1))]);
 
         Assert.Equal(expected, violations.Select(v => v.Formula));
     }
@@ -205,8 +206,7 @@ public sealed class GroupOrderFormulasRuleTests
 
         IReadOnlyList<GroupOrderFormulaViolation> violations = Find([late, second, first], [Schedule(2f, Day(9, 1))]);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             Violation(EGroupOrderFormula.Fee, first, D0, 2f), Violation(EGroupOrderFormula.Hours, second, D0, 2f),
             Violation(EGroupOrderFormula.Hours, late, Day(11, 1), 2f)
         ], violations);

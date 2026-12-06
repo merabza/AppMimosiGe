@@ -73,8 +73,8 @@ public sealed class GroupOrdersExportFileTests
         GroupOrderExport paused = export.Orders[0];
         Assert.Equal(
             new GroupOrderExport(1, 1, 11, 26, 3, Day(11, 25), Day(12, 1), true, null, null, "607", 6, 2, 10, null,
-                "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager", Day(11, 25), "admin",
-                Day(11, 26), paused.Teachers, paused.Students, paused.DayTimePlaces), paused);
+                "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager", Day(11, 25), "admin", Day(11, 26),
+                paused.Teachers, paused.Students, paused.DayTimePlaces), paused);
         Assert.Equal([new GroupOrderStudentExport(200, 22, 8f, 48m, 6m, 1f, "ახალი", null, null, null)],
             paused.Students);
         Assert.Empty(paused.Teachers);
@@ -87,15 +87,13 @@ public sealed class GroupOrdersExportFileTests
         GroupOrderExport initial = Export().Orders[1];
 
         Assert.Equal((0, (int?)4, "605", (DateTime?)Day(9, 1)),
-            (initial.OrderType, initial.GroupId, initial.GroupCode, (DateTime?)initial.OrderDate));
+            (initial.OrderType, initial.GroupId, initial.GroupCode, initial.OrderDate)!);
         Assert.Equal([new GroupOrderTeacherExport(101, 5, 8, Day(9, 1), null, 41)], initial.Teachers);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrderStudentExport(102, 24, 8f, 48m, 6m, 1f, "შენიშვნა", Day(9, 1), null, 42),
             new GroupOrderStudentExport(103, 44, 8f, 48m, 6m, 1f, null, Day(9, 1), Day(9, 15), 43)
         ], initial.Students);
-        Assert.Equal([new GroupOrderDayTimePlaceExport(104, 1, 4, 2f, 1, Day(9, 1), null, 44)],
-            initial.DayTimePlaces);
+        Assert.Equal([new GroupOrderDayTimePlaceExport(104, 1, 4, 2f, 1, Day(9, 1), null, 44)], initial.DayTimePlaces);
     }
 
     [Fact]

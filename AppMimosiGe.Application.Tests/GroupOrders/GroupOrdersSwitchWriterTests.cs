@@ -28,10 +28,10 @@ public sealed class GroupOrdersSwitchWriterTests
         GroupOrder order = CreateInitialOrder(StoredGroup(4, "605", voidDate: Day(12, 31)));
 
         Assert.Equal(
-        (EGroupOrderType.Initial, Day(9, 1), false, (int?)4, (int?)null, 11, "605", (int?)6, (int?)2, (int?)10,
-            (DateTime?)Day(12, 31)),
-        (order.OrderType, order.OrderDate, order.IsPaused, order.GroupId, order.TargetGroupId, order.AcademicYearId,
-            order.GroupCode, order.CourseId, order.GroupSizeId, order.StudentStatusId, order.VoidDate));
+            (EGroupOrderType.Initial, Day(9, 1), false, (int?)4, (int?)null, 11, "605", (int?)6, (int?)2, (int?)10,
+                (DateTime?)Day(12, 31)),
+            (order.OrderType, order.OrderDate, order.IsPaused, order.GroupId, order.TargetGroupId, order.AcademicYearId,
+                order.GroupCode, order.CourseId, order.GroupSizeId, order.StudentStatusId, order.VoidDate));
         Assert.Equal(("admin", Now, (string?)null, (DateTime?)null),
             (order.CreatedByUserName, order.CreatedAt, order.ChangedByUserName, order.ChangedAt));
         Assert.Equal(((int?)null, (int?)null, (DateTime?)null, (string?)null, (string?)null, (string?)null),
@@ -58,11 +58,10 @@ public sealed class GroupOrdersSwitchWriterTests
             GroupOrderStudent line = row.GroupOrderStudent!;
             Assert.Contains(line, order.GroupOrderStudents);
             Assert.Equal(
-                (row.StudentContractId, (float?)row.FourWeekHours, (decimal?)row.FourWeekFee,
-                    (decimal?)row.OneHourFee, (float?)row.HoursCoefficient, row.Note, (DateTime?)row.StartDate,
-                    row.EndDate),
-                (line.StudentContractId, line.FourWeekHours, line.FourWeekFee, line.OneHourFee,
-                    line.HoursCoefficient, line.Note, line.StartDate, line.EndDate));
+                (row.StudentContractId, (float?)row.FourWeekHours, (decimal?)row.FourWeekFee, (decimal?)row.OneHourFee,
+                    (float?)row.HoursCoefficient, row.Note, (DateTime?)row.StartDate, row.EndDate),
+                (line.StudentContractId, line.FourWeekHours, line.FourWeekFee, line.OneHourFee, line.HoursCoefficient,
+                    line.Note, line.StartDate, line.EndDate));
         });
         GroupDayTimePlace dayTimePlace = Assert.Single(group.GroupDayTimePlaces);
         Assert.Same(Assert.Single(order.GroupOrderDayTimePlaces), dayTimePlace.GroupOrderDayTimePlace);

@@ -599,7 +599,8 @@ public sealed class LessonsRepositoryTests : IDisposable
     public async Task GetStudentLessons_ReturnsTheHeldLessonsOfTheStudentInTheDays()
     {
         Assert.Equal([
-            new StudentLesson(10, 100, "1001", At(9, 29, 15), 1.5f), new StudentLesson(10, 101, "1001", At(9, 30, 15), 1.5f)
+            new StudentLesson(10, 100, "1001", At(9, 29, 15), 1.5f),
+            new StudentLesson(10, 101, "1001", At(9, 30, 15), 1.5f)
         ], await StudentLessons([10], At(9, 29), At(10, 1)));
         Assert.Empty(_context.ChangeTracker.Entries());
     }

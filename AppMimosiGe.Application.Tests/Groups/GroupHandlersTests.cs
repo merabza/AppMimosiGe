@@ -520,8 +520,9 @@ public sealed class GroupHandlersTests
         Result<int> result = await handler.Handle(new CreateGroupCommand(ValidRequest()), CancellationToken.None);
 
         Assert.Equal(nameof(GroupErrors.TeacherTimesOverlap), result.Error.Code);
-        _repository.Verify(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(
+            r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+                It.IsAny<CancellationToken>()), Times.Never);
         VerifySaved(Times.Never());
     }
 

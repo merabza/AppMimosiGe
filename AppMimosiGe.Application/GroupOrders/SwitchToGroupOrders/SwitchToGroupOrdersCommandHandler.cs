@@ -94,8 +94,7 @@ public sealed class SwitchToGroupOrdersCommandHandler(
         DateTime transitionDate, CancellationToken cancellationToken)
     {
         GroupOrdersSwitchNames names = await Names(states.Values, cancellationToken);
-        GroupOrdersSwitchPlan plan =
-            GroupOrdersSwitchPlanner.Plan(states, transitionDate, id => names.Students[id]);
+        GroupOrdersSwitchPlan plan = GroupOrdersSwitchPlanner.Plan(states, transitionDate, id => names.Students[id]);
         int[] plannedGroupIds = [.. plan.Groups.Where(g => g.InitialOrder is not null).Select(g => g.GroupId)];
 
         List<GroupOrdersSwitchViolation> violations = [];
@@ -128,12 +127,10 @@ public sealed class SwitchToGroupOrdersCommandHandler(
     private static SwitchToGroupOrdersResponse ToResponse(GroupOrdersSwitchPlan plan, bool dryRun, bool switched,
         DateTime transitionDate)
     {
-        return new SwitchToGroupOrdersResponse(dryRun, switched, transitionDate,
-        [
+        return new SwitchToGroupOrdersResponse(dryRun, switched, transitionDate, [
             .. plan.Violations.Select(v => new GroupOrdersSwitchViolationResponse(v.GroupId, v.GroupCode, v.Rule.Code,
                 v.Rule.Description, v.Date, v.Row))
-        ],
-        [
+        ], [
             .. plan.Groups.Select(g =>
                 new GroupOrdersSwitchGroupResponse(g.GroupId, g.GroupCode, g.InitialOrder?.OrderDate))
         ]);

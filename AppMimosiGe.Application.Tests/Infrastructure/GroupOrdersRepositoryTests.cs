@@ -286,8 +286,7 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
         };
     }
 
-    private static GroupByTeacher TeacherRow(int id, int groupId, int lineId, int teacherContractId,
-        DateTime startDate)
+    private static GroupByTeacher TeacherRow(int id, int groupId, int lineId, int teacherContractId, DateTime startDate)
     {
         return new GroupByTeacher
         {
@@ -348,10 +347,7 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
     {
         return new LessonByStudent
         {
-            Id = id,
-            LessonId = lessonId,
-            StudentContractId = studentContractId,
-            GroupByStudentId = groupByStudentId
+            Id = id, LessonId = lessonId, StudentContractId = studentContractId, GroupByStudentId = groupByStudentId
         };
     }
 
@@ -664,9 +660,9 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
 
         // Assert
         Assert.Null(replay.NotFitting);
-        Assert.Equal([(21, 1, (int?)201, (DateTime?)null), (22, 1, 202, null), (23, 2, 211, null), (25, 3, null, null)],
+        Assert.Equal([(21, 1, 201, null), (22, 1, 202, null), (23, 2, 211, null), (25, 3, null, null)],
             StoredStudentRows());
-        Assert.Equal([(1, (int?)21), (2, 22), (3, 23), (5, 25)], StoredLessonStudents());
+        Assert.Equal([(1, 21), (2, 22), (3, 23), (5, 25)], StoredLessonStudents());
         Assert.Equal([11, 12], StoredIds(c => c.GroupsByTeachers.Select(t => t.Id)));
         Assert.Equal([31, 32], StoredIds(c => c.GroupDayTimePlaces.Select(d => d.GdtpId)));
         Assert.Equal([1, 2, 3], StoredIds(c => c.Lessons.Select(l => l.Id)));
@@ -683,15 +679,14 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
         order.GroupOrderStudents.Add(line);
         _context.GroupOrders.Add(order);
         var state = new GroupState(new GroupFields(11, "602", 1, 2, 1), null,
-            [new GroupTeacherRow(111, 2, 2, Day(9, 1), null)],
-            [
+            [new GroupTeacherRow(111, 2, 2, Day(9, 1), null)], [
                 new GroupStudentRow(221, 11, 8f, 48m, 6m, 1f, "moved", Day(10, 1), null),
                 new GroupStudentRow(-1, 13, 8f, 48m, 6m, 1f, null, Day(11, 2), null)
             ], [new GroupDayTimePlaceRow(311, 3, 1, 2f, 2, Day(9, 1), null)]);
 
         // Act
-        await _repository.WriteStates(new Dictionary<int, GroupState> { [2] = state }, NewStudentLines(-1, line),
-            null, CancellationToken.None);
+        await _repository.WriteStates(new Dictionary<int, GroupState> { [2] = state }, NewStudentLines(-1, line), null,
+            CancellationToken.None);
         Save();
 
         // Assert
@@ -706,8 +701,7 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
     {
         // Arrange
         var state = new GroupState(new GroupFields(11, "611", 1, 2, 1), Day(12, 20),
-            [new GroupTeacherRow(101, 1, 2, Day(9, 1), null)],
-            [
+            [new GroupTeacherRow(101, 1, 2, Day(9, 1), null)], [
                 new GroupStudentRow(201, 10, 12f, 84m, 7m, 1.5f, "fee", Day(9, 1), Day(12, 20)),
                 new GroupStudentRow(202, 11, 8f, 48m, 6m, 1f, null, Day(9, 1), Day(10, 1))
             ], [new GroupDayTimePlaceRow(301, 1, 1, 3f, 2, Day(9, 1), null)]);
@@ -730,7 +724,7 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
                 student.EndDate));
         GroupDayTimePlace dayTimePlace = Assert.Single(group.GroupDayTimePlaces);
         Assert.Equal((31, 3f, 2), (dayTimePlace.GdtpId, dayTimePlace.HoursCount, dayTimePlace.RoomId));
-        Assert.Equal([(1, (int?)21), (2, 22), (3, 23), (4, 24), (5, 25)], StoredLessonStudents());
+        Assert.Equal([(1, 21), (2, 22), (3, 23), (4, 24), (5, 25)], StoredLessonStudents());
     }
 
     //ახალი ბრძანება 3 (მოსწავლის დამატება), როგორც მას შენახვა ჩაწერს: გადათამაშება, ნომერი (26.1-ის შემდეგ) და
@@ -768,7 +762,7 @@ public sealed class GroupOrdersRepositoryTests : IDisposable
         Assert.Equal((13, 8f, Day(11, 2), (DateTime?)null),
             (added.StudentContractId, added.FourWeekHours, added.StartDate, added.EndDate));
         Assert.Equal([
-            (21, 1, (int?)201, (DateTime?)null), (22, 1, 202, Day(10, 1)), (23, 2, 211, null), (24, 2, 221, null),
+            (21, 1, 201, null), (22, 1, 202, Day(10, 1)), (23, 2, 211, null), (24, 2, 221, null),
             (25, 3, null, null), (added.GbsId, 1, line.Id, null)
         ], StoredStudentRows());
         Assert.Equal((26, (int?)2), (number.NumberYear, StoredOrder(order.Id).Number));

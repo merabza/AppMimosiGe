@@ -33,15 +33,29 @@ public sealed class GroupOrderEntityMapperTests
         order.GroupOrderTeachers.Add(new GroupOrderTeacher { Id = 101, TeacherContractId = 5, SalarySchemaId = 8 });
         order.GroupOrderStudents.Add(new GroupOrderStudent
         {
-            Id = 202, StudentContractId = 21, FourWeekHours = 8, FourWeekFee = 48, OneHourFee = 6, HoursCoefficient = 1
+            Id = 202,
+            StudentContractId = 21,
+            FourWeekHours = 8,
+            FourWeekFee = 48,
+            OneHourFee = 6,
+            HoursCoefficient = 1
         });
         order.GroupOrderStudents.Add(new GroupOrderStudent
         {
-            Id = 201, StudentContractId = 20, FourWeekHours = 8, FourWeekFee = 48, OneHourFee = 6, HoursCoefficient = 1
+            Id = 201,
+            StudentContractId = 20,
+            FourWeekHours = 8,
+            FourWeekFee = 48,
+            OneHourFee = 6,
+            HoursCoefficient = 1
         });
         order.GroupOrderDayTimePlaces.Add(new GroupOrderDayTimePlace
         {
-            Id = 301, WeekDayId = 1, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1
+            Id = 301,
+            WeekDayId = 1,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1
         });
         return order;
     }
@@ -146,7 +160,7 @@ public sealed class GroupOrderEntityMapperTests
     public void Write_StudentLine_GetsTheFormulaHoursOfTheScheduleOnTheOrderDate()
     {
         var order = new GroupOrder { CreatedByUserName = "manager" };
-        GroupDayTimePlaceRow[] schedule = [.. Schedule, new GroupDayTimePlaceRow(3, 5, 4, 1f, 1, Day(9, 1), Day(10, 1))];
+        GroupDayTimePlaceRow[] schedule = [.. Schedule, new(3, 5, 4, 1f, 1, Day(9, 1), Day(10, 1))];
         GroupOrderData data = StudentsOrder(int.MaxValue, EGroupOrderType.AddStudents, Day(10, 5), 3,
             StudentLine(-1, 20) with { HoursCoefficient = 2f });
 

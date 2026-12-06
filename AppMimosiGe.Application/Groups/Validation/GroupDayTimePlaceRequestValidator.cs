@@ -19,9 +19,8 @@ public sealed class GroupDayTimePlaceRequestValidator : AbstractValidator<GroupD
         //გაკვეთილის შემქმნელი სტრიქონიც ითვლება, ამიტომ ასეთი თარიღი მხოლოდ 00:00-ზე დაწყებით გამოდის. Access ამას
         //მხოლოდ რეპორტით აჩვენებდა. არარსებული დრო აქ არ მოწმდება: მას წინა წესი ამოწმებს
         RuleFor(x => x.LessonStartTimeId)
-            .MustAsync(async (id, ct) =>
-                await repository.GetLessonStartTime(id, ct) is not { Hour: 0, Minute: 0, Second: 0 })
-            .WithErrorCode(GroupErrors.LessonStartTimeIsMidnight.Code)
+            .MustAsync(async (id, ct) => await repository.GetLessonStartTime(id, ct) is not
+                { Hour: 0, Minute: 0, Second: 0 }).WithErrorCode(GroupErrors.LessonStartTimeIsMidnight.Code)
             .WithMessage(GroupErrors.LessonStartTimeIsMidnight.Description);
 
         RuleFor(x => x.RoomId).MustAsync((id, ct) => repository.RoomExists(id, ct))

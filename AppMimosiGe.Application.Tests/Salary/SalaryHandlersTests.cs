@@ -584,4 +584,20 @@ public sealed class SalaryHandlersTests
         _repository.Verify(r => r.GetDeclarationFileRows(Day(2026, 10, 1), Day(2026, 11, 1),
             It.IsAny<CancellationToken>()));
     }
+
+    [Fact]
+    public async Task DeclarationFile_Xml_ReturnsTheXmlFileOfTheMonth()
+    {
+        // Arrange
+        _repository.Setup(r => r.GetDeclarationFileRows(Day(2026, 10, 1), Day(2026, 11, 1),
+            It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        // Act
+        Result<SalaryFile> result = await new GetDeclarationFileQueryHandler(_repository.Object).Handle(
+            new GetDeclarationFileQuery(Day(2026, 10, 17, 15), true), CancellationToken.None);
+
+        // Assert
+        Assert.Equal("TaxDepDeclaration_2026_10.xml", result.Value.FileName);
+        Assert.Equal(DeclarationXmlFileGenerator.File([]), result.Value.Content);
+    }
 }

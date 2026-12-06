@@ -50,19 +50,20 @@ public sealed class GroupOrdersRepositoryModeTests : IDisposable
         other.AcademicYearId = 10;
         GroupOrder initial = StoredInitialOrder(linked, 1, 101);
         _context.Groups.AddRange(linked, other);
-        _context.GroupOrders.AddRange(initial, new GroupOrder
-        {
-            Id = 2,
-            OrderType = EGroupOrderType.CreateGroup,
-            AcademicYearId = 11,
-            OrderDate = Day(12, 1),
-            IsPaused = true,
-            GroupCode = "607",
-            CourseId = 6,
-            GroupSizeId = 2,
-            StudentStatusId = 10,
-            CreatedByUserName = "manager"
-        });
+        _context.GroupOrders.AddRange(initial,
+            new GroupOrder
+            {
+                Id = 2,
+                OrderType = EGroupOrderType.CreateGroup,
+                AcademicYearId = 11,
+                OrderDate = Day(12, 1),
+                IsPaused = true,
+                GroupCode = "607",
+                CourseId = 6,
+                GroupSizeId = 2,
+                StudentStatusId = 10,
+                CreatedByUserName = "manager"
+            });
         _context.SaveChanges();
     }
 

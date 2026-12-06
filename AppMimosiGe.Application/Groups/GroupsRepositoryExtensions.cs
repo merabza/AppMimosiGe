@@ -60,9 +60,8 @@ public static class GroupsRepositoryExtensions
     ///     ბაზის განრიგს ანაცვლებს, ამიტომ შეხებული ჯგუფები ერთმანეთსაც ედრება. fromDate-მდე დასრულებული გადაფარვა არ
     ///     ითვლება: ბრძანებებისთვის ეს გადასვლის დღეა (D212)
     /// </summary>
-    public static async Task<Error?> FindTeacherTimesOverlap(this IGroupsRepository repository,
-        GroupSchedule schedule, DateTime fromDate, IReadOnlyCollection<GroupSchedule> replacedSchedules,
-        CancellationToken cancellationToken)
+    public static async Task<Error?> FindTeacherTimesOverlap(this IGroupsRepository repository, GroupSchedule schedule,
+        DateTime fromDate, IReadOnlyCollection<GroupSchedule> replacedSchedules, CancellationToken cancellationToken)
     {
         List<GroupSchedule> otherSchedules = await repository.GetTeacherSchedules(ContractIds(schedule),
             schedule.GrpId, cancellationToken);
@@ -75,8 +74,8 @@ public static class GroupsRepositoryExtensions
 
         Dictionary<int, string> teacherNames =
             (await repository.GetTeacherContracts(cancellationToken)).ToDictionary(x => x.Id, x => x.Name);
-        return GroupErrors.TeacherTimesOverlap(
-            await DescribeOverlaps(repository, overlaps, teacherNames, cancellationToken));
+        return GroupErrors.TeacherTimesOverlap(await DescribeOverlaps(repository, overlaps, teacherNames,
+            cancellationToken));
     }
 
     /// <summary>
@@ -93,9 +92,8 @@ public static class GroupsRepositoryExtensions
     /// <summary>
     ///     იგივე, ბრძანების შედეგისთვის (D185, D212), როგორც მასწავლებლებისთვის
     /// </summary>
-    public static async Task<Error?> FindStudentTimesOverlap(this IGroupsRepository repository,
-        GroupSchedule schedule, DateTime fromDate, IReadOnlyCollection<GroupSchedule> replacedSchedules,
-        CancellationToken cancellationToken)
+    public static async Task<Error?> FindStudentTimesOverlap(this IGroupsRepository repository, GroupSchedule schedule,
+        DateTime fromDate, IReadOnlyCollection<GroupSchedule> replacedSchedules, CancellationToken cancellationToken)
     {
         List<GroupSchedule> otherSchedules = await repository.GetStudentSchedules(ContractIds(schedule),
             schedule.GrpId, cancellationToken);
@@ -108,8 +106,8 @@ public static class GroupsRepositoryExtensions
 
         Dictionary<int, string> studentNames = await repository.GetStudentContractNames(
             [.. overlaps.Select(o => o.ContractId).Distinct()], cancellationToken);
-        return GroupErrors.StudentTimesOverlap(
-            await DescribeOverlaps(repository, overlaps, studentNames, cancellationToken));
+        return GroupErrors.StudentTimesOverlap(await DescribeOverlaps(repository, overlaps, studentNames,
+            cancellationToken));
     }
 
     //ჯგუფის მასწავლებლების ან მოსწავლეების კონტრაქტები, თითო ერთხელ

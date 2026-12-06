@@ -45,8 +45,8 @@ public sealed class SwitchToGroupEditingCommandHandler(
         DateTime now = timeProvider.GetLocalNow().DateTime;
         List<GroupOrder> orders = await repository.GetAllOrdersForChange(cancellationToken);
         GroupOrderLinkedRows linkedRows = await repository.GetLinkedRowsForChange(cancellationToken);
-        GroupOrdersExportFile file = GroupOrdersExportFile.Create(
-            GroupOrdersExportMapper.ToExport(orders, linkedRows, mode.TransitionDate, currentUser.Name, now));
+        var file = GroupOrdersExportFile.Create(GroupOrdersExportMapper.ToExport(orders, linkedRows,
+            mode.TransitionDate, currentUser.Name, now));
         if (!await exportFiles.TryWrite(file.FileName, file.Content, cancellationToken))
         {
             return GroupOrderErrors.ExportFileWriteFailed;

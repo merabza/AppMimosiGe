@@ -63,8 +63,7 @@ public sealed class GroupStatesBeforeOrderTests
     [Fact]
     public void Run_LaterDateOrders_AreNotCounted()
     {
-        GroupOrdersFoldResult result =
-            GroupStatesBeforeOrder.Run(Orders, Day(10, 20).AddHours(15), NewOrderId);
+        GroupOrdersFoldResult result = GroupStatesBeforeOrder.Run(Orders, Day(10, 20).AddHours(15), NewOrderId);
 
         Assert.Equal([20, 21, 22], StudentsOn(result, Day(11, 2)));
     }

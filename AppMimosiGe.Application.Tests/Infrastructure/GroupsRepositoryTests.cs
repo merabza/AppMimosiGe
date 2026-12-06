@@ -456,26 +456,25 @@ public sealed class GroupsRepositoryTests : IDisposable
     [Fact]
     public async Task GetOne_ScheduleRowsStartingTheSameDay_AreInTheOrderOfTheirIds()
     {
-        AddAndSave(
-            new GroupDayTimePlace
-            {
-                GdtpId = 42,
-                GroupId = 2,
-                WeekDayId = 3,
-                LessonStartTimeId = 1,
-                HoursCount = 1,
-                RoomId = 1,
-                StartDate = Date(10, 1)
-            }, new GroupDayTimePlace
-            {
-                GdtpId = 41,
-                GroupId = 2,
-                WeekDayId = 1,
-                LessonStartTimeId = 2,
-                HoursCount = 1,
-                RoomId = 2,
-                StartDate = Date(10, 1)
-            });
+        AddAndSave(new GroupDayTimePlace
+        {
+            GdtpId = 42,
+            GroupId = 2,
+            WeekDayId = 3,
+            LessonStartTimeId = 1,
+            HoursCount = 1,
+            RoomId = 1,
+            StartDate = Date(10, 1)
+        }, new GroupDayTimePlace
+        {
+            GdtpId = 41,
+            GroupId = 2,
+            WeekDayId = 1,
+            LessonStartTimeId = 2,
+            HoursCount = 1,
+            RoomId = 2,
+            StartDate = Date(10, 1)
+        });
 
         GroupResponse? result = await _repository.GetOne(2);
 
@@ -736,8 +735,7 @@ public sealed class GroupsRepositoryTests : IDisposable
     {
         Dictionary<int, string> result = await _repository.GetStudentContractNames([10, 12, 99]);
 
-        Assert.Equal(new Dictionary<int, string> { [10] = "Gamma Gia / 6.001", [12] = "Epsilon Eva / 5.001" },
-            result);
+        Assert.Equal(new Dictionary<int, string> { [10] = "Gamma Gia / 6.001", [12] = "Epsilon Eva / 5.001" }, result);
         Assert.Empty(_context.ChangeTracker.Entries());
     }
 

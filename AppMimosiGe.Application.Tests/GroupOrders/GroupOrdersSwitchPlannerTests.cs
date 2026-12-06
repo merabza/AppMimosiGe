@@ -50,12 +50,10 @@ public sealed class GroupOrdersSwitchPlannerTests
     private static GroupState History()
     {
         return new GroupState(Fields, Day(12, 31),
-            [new GroupTeacherRow(11, 5, 8, Day(9, 2), Day(10, 1)), new GroupTeacherRow(12, 6, 9, Day(10, 1), null)],
-            [
+            [new GroupTeacherRow(11, 5, 8, Day(9, 2), Day(10, 1)), new GroupTeacherRow(12, 6, 9, Day(10, 1), null)], [
                 new GroupStudentRow(21, 20, 12f, 72m, 6m, 1.5f, "შენიშვნა", Day(9, 3), null),
                 new GroupStudentRow(22, 30, 8f, 48m, 6m, 1f, null, Day(9, 3), Day(9, 15))
-            ],
-            [
+            ], [
                 new GroupDayTimePlaceRow(31, 1, 4, 2f, 1, Day(9, 1), Day(10, 1)),
                 new GroupDayTimePlaceRow(32, 3, 5, 2f, 2, Day(10, 1), null)
             ]);
@@ -151,18 +149,15 @@ public sealed class GroupOrdersSwitchPlannerTests
         Assert.False(order.IsPaused);
         Assert.Equal(Fields, order.Fields);
         Assert.Equal(Day(12, 31), order.VoidDate);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrderTeacherLine(11, 5, 8, Day(9, 2), Day(10, 1)),
             new GroupOrderTeacherLine(12, 6, 9, Day(10, 1))
         ], order.Teachers);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrderStudentLine(21, 20, 12f, 72m, 6m, 1.5f, "შენიშვნა", Day(9, 3)),
             new GroupOrderStudentLine(22, 30, 8f, 48m, 6m, 1f, null, Day(9, 3), Day(9, 15))
         ], order.Students);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrderDayTimePlaceLine(31, 1, 4, 2f, 1, Day(9, 1), Day(10, 1)),
             new GroupOrderDayTimePlaceLine(32, 3, 5, 2f, 2, Day(10, 1))
         ], order.DayTimePlaces);
@@ -197,12 +192,10 @@ public sealed class GroupOrdersSwitchPlannerTests
         (int, string, DateTime?)[] expected =
             [(1, "601", Day(9, 1)), (2, "602", Day(10, 20)), (3, "603", null), (4, "604", null), (5, "605", null)];
 
-        GroupOrdersSwitchPlan plan = Plan(
-            (1, Coded("601", State())),
+        GroupOrdersSwitchPlan plan = Plan((1, Coded("601", State())),
             (2, Coded("602", State(teachers: [TeacherRow(Day(10, 20))]))),
             (3, Coded("603", State(teachers: [TeacherRow(Day(9, 1), Day(9, 20))]))),
-            (4, Coded("604", State(Day(9, 20)))),
-            (5, Coded("605", State(D0))));
+            (4, Coded("604", State(Day(9, 20)))), (5, Coded("605", State(D0))));
 
         Assert.Empty(plan.Violations);
         Assert.Equal(expected, plan.Groups.Select(g => (g.GroupId, g.GroupCode, g.InitialOrder?.OrderDate)));
@@ -212,11 +205,8 @@ public sealed class GroupOrdersSwitchPlannerTests
     [Fact]
     public void Plan_OrdersTheGroupsByAcademicYearCodeAndId()
     {
-        GroupOrdersSwitchPlan plan = Plan(
-            (5, Coded("601", State())),
-            (3, Coded("1015", State())),
-            (4, Coded("701", State(), 10)),
-            (2, Coded("601", State())));
+        GroupOrdersSwitchPlan plan = Plan((5, Coded("601", State())), (3, Coded("1015", State())),
+            (4, Coded("701", State(), 10)), (2, Coded("601", State())));
 
         Assert.Equal([4, 3, 2, 5], plan.Groups.Select(g => g.GroupId));
     }
@@ -229,12 +219,11 @@ public sealed class GroupOrdersSwitchPlannerTests
     {
         GroupOrdersSwitchPlan plan = Plan((1, Coded("1015", State(dayTimePlaces: [Schedule(3f, Day(9, 1))]))));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrdersSwitchViolation(1, "1015",
-                GroupOrderErrors.StudentHoursDoNotMatchSchedule(
-                    ["მოსწავლე 20 — ჯგუფი 1015, 01.10.2026-დან: 4 კვირაში 8 საათი, უნდა იყოს 4 × 1 × 3 = 12"]), D0,
-                "მოსწავლე 20")
+                GroupOrderErrors.StudentHoursDoNotMatchSchedule([
+                    "მოსწავლე 20 — ჯგუფი 1015, 01.10.2026-დან: 4 კვირაში 8 საათი, უნდა იყოს 4 × 1 × 3 = 12"
+                ]), D0, "მოსწავლე 20")
         ], plan.Violations);
         Assert.Equal(Day(9, 1), Assert.Single(plan.Groups).InitialOrder?.OrderDate);
     }
@@ -247,12 +236,11 @@ public sealed class GroupOrdersSwitchPlannerTests
 
         GroupOrdersSwitchPlan plan = Plan((1, Coded("1015", State(students: [row]))));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrdersSwitchViolation(1, "1015",
-                GroupOrderErrors.StudentFeeDoesNotMatchHours(
-                    ["მოსწავლე 20 — ჯგუფი 1015, 01.10.2026-დან: 4 კვირის გადასახადი 50, უნდა იყოს 6 × 8 = 48"]), D0,
-                "მოსწავლე 20")
+                GroupOrderErrors.StudentFeeDoesNotMatchHours([
+                    "მოსწავლე 20 — ჯგუფი 1015, 01.10.2026-დან: 4 კვირის გადასახადი 50, უნდა იყოს 6 × 8 = 48"
+                ]), D0, "მოსწავლე 20")
         ], plan.Violations);
     }
 
@@ -260,8 +248,8 @@ public sealed class GroupOrdersSwitchPlannerTests
     [Fact]
     public void Plan_FormulasBeforeD0_AreNotChecked()
     {
-        GroupOrdersSwitchPlan plan =
-            Plan((1, State(dayTimePlaces: [Schedule(3f, Day(9, 1), D0), Schedule(2f, D0, lineId: 4)])));
+        GroupOrdersSwitchPlan plan = Plan((1,
+            State(dayTimePlaces: [Schedule(3f, Day(9, 1), D0), Schedule(2f, D0, lineId: 4)])));
 
         Assert.Empty(plan.Violations);
     }
@@ -273,8 +261,7 @@ public sealed class GroupOrdersSwitchPlannerTests
     {
         GroupDayTimePlaceRow[] wrongHours = [Schedule(3f, Day(9, 1))];
 
-        GroupOrdersSwitchPlan plan = Plan(
-            (1, Coded("601", State(D0, dayTimePlaces: wrongHours))),
+        GroupOrdersSwitchPlan plan = Plan((1, Coded("601", State(D0, dayTimePlaces: wrongHours))),
             (2, Coded("602", State(teachers: [TeacherRow(Day(9, 1), Day(9, 20))], dayTimePlaces: wrongHours))));
 
         Assert.Empty(plan.Violations);
@@ -285,8 +272,9 @@ public sealed class GroupOrdersSwitchPlannerTests
     [Fact]
     public void Plan_FutureGroup_IsCheckedFromItsStart()
     {
-        GroupOrdersSwitchPlan plan = Plan((1, State(teachers: [TeacherRow(Day(10, 15))],
-            students: [StudentRow(Day(10, 15))], dayTimePlaces: [Schedule(3f, Day(10, 15))])));
+        GroupOrdersSwitchPlan plan = Plan((1,
+            State(teachers: [TeacherRow(Day(10, 15))], students: [StudentRow(Day(10, 15))],
+                dayTimePlaces: [Schedule(3f, Day(10, 15))])));
 
         Assert.Equal([Day(10, 15)], plan.Violations.Select(v => v.Date));
     }
@@ -299,11 +287,14 @@ public sealed class GroupOrdersSwitchPlannerTests
         (int, DateTime?)[] expected = [(2, Day(10, 15)), (2, Day(11, 1)), (1, D0)];
         GroupDayTimePlaceRow[] wrongHours = [Schedule(3f, Day(9, 1))];
 
-        GroupOrdersSwitchPlan plan = Plan(
-            (1, Coded("601", State(dayTimePlaces: wrongHours))),
-            (2, Coded("1015", State(
-                students: [StudentRow(Day(11, 1)), StudentRow(Day(10, 15), lineId: 5) with { StudentContractId = 30 }],
-                dayTimePlaces: wrongHours))));
+        GroupOrdersSwitchPlan plan = Plan((1, Coded("601", State(dayTimePlaces: wrongHours))),
+            (2,
+                Coded("1015",
+                    State(
+                        students:
+                        [
+                            StudentRow(Day(11, 1)), StudentRow(Day(10, 15), lineId: 5) with { StudentContractId = 30 }
+                        ], dayTimePlaces: wrongHours))));
 
         Assert.Equal(expected, plan.Violations.Select(v => (v.GroupId, v.Date)));
     }

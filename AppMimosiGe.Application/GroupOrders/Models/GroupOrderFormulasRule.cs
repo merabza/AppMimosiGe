@@ -75,13 +75,13 @@ public static class GroupOrderFormulasRule
         IEnumerable<DateTime?> changeDays =
         [
             row.StartDate.Date > firstDay ? row.StartDate.Date : firstDay,
-            .. dayTimePlaces.SelectMany(d => new DateTime?[] { d.StartDate, d.EndDate })
+            .. dayTimePlaces.SelectMany(d => new[] { d.StartDate, d.EndDate })
         ];
         return
         [
-            .. changeDays.OfType<DateTime>().Select(d => d.Date).Distinct().Order()
-                .Where(day => day >= firstDay && GroupActivity.IsRowActiveOn(row.StartDate, row.EndDate, day) &&
-                              dayTimePlaces.Any(d => GroupActivity.IsRowActiveOn(d.StartDate, d.EndDate, day)))
+            .. changeDays.OfType<DateTime>().Select(d => d.Date).Distinct().Order().Where(day =>
+                    day >= firstDay && GroupActivity.IsRowActiveOn(row.StartDate, row.EndDate, day) &&
+                    dayTimePlaces.Any(d => GroupActivity.IsRowActiveOn(d.StartDate, d.EndDate, day)))
                 .Select(day => (day, GroupOrderFormulas.WeeklyHours(dayTimePlaces, day)))
         ];
     }

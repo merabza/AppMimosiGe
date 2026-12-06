@@ -102,8 +102,7 @@ public sealed class GroupOrdersFoldTests
         Assert.Equal(
             [new GroupTeacherRow(11, 5, 8, Day(9, 2), Day(10, 1)), new GroupTeacherRow(12, 6, 9, Day(10, 1), null)],
             state.Teachers);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupStudentRow(21, 20, 12f, 72m, 6m, 1.5f, "შენიშვნა", Day(9, 2), null),
             new GroupStudentRow(22, 30, 8f, 48m, 6m, 1f, null, Day(9, 2), Day(10, 15))
         ], state.Students);
@@ -119,8 +118,7 @@ public sealed class GroupOrdersFoldTests
         Assert.Equal(Fields, state.Fields);
         Assert.Null(state.VoidDate);
         Assert.Equal([new GroupTeacherRow(11, 5, 8, Day(9, 15), null)], state.Teachers);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupStudentRow(21, 20, 12f, 72m, 6m, 1.5f, "შენიშვნა", Day(9, 15), null),
             new GroupStudentRow(22, 30, 8f, 48m, 6m, 1f, null, Day(9, 15), null)
         ], state.Students);
@@ -165,8 +163,8 @@ public sealed class GroupOrdersFoldTests
     [Fact]
     public void Run_SameDay_OrdersGoByTheirIds()
     {
-        GroupState state = Fold(StudentsOrder(8, EGroupOrderType.AddStudents, Day(9, 15), GroupId,
-            StudentLine(81, 40)), CreateOrder(3, Day(9, 15)));
+        GroupState state = Fold(StudentsOrder(8, EGroupOrderType.AddStudents, Day(9, 15), GroupId, StudentLine(81, 40)),
+            CreateOrder(3, Day(9, 15)));
 
         Assert.Equal(StudentLineRow(81, 40, Day(9, 15), null), state.Students[2]);
     }
@@ -241,8 +239,8 @@ public sealed class GroupOrdersFoldTests
         };
 
         Assert.Equal(new GroupOrderNotFitting(2, GroupOrderErrors.GroupIsClosedOnOrderDate),
-            NotFitting(InitialOrder(1, Day(9, 2), Day(12, 31)), CreateOrder(3, Day(9, 1)) with { GroupId = GroupId + 1 },
-                order));
+            NotFitting(InitialOrder(1, Day(9, 2), Day(12, 31)),
+                CreateOrder(3, Day(9, 1)) with { GroupId = GroupId + 1 }, order));
     }
 
     //0-ის გაუქმების წინა დღეს ჯგუფი ჯერ კიდევ ღიაა

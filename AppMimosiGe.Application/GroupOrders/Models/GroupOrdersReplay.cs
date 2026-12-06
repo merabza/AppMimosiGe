@@ -32,8 +32,7 @@ public static class GroupOrdersReplay
         GroupOrdersFoldResult fold =
             GroupOrdersFold.Run(changed.Where(o => o.GroupId is { } groupId && linked.Contains(groupId)));
         return new GroupOrdersReplayResult(affected,
-            fold.States.Where(s => affected.Contains(s.Key)).ToDictionary(s => s.Key, s => s.Value),
-            fold.NotFitting);
+            fold.States.Where(s => affected.Contains(s.Key)).ToDictionary(s => s.Key, s => s.Value), fold.NotFitting);
     }
 
     /// <summary>

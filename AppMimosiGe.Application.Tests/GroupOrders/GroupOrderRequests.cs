@@ -40,7 +40,11 @@ internal static class GroupOrderRequests
     {
         return new GroupOrderDayTimePlaceRequest
         {
-            Id = id, WeekDayId = weekDayId, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1
+            Id = id,
+            WeekDayId = weekDayId,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1
         };
     }
 

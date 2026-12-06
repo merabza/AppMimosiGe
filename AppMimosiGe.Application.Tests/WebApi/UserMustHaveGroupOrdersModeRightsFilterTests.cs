@@ -44,8 +44,7 @@ public sealed class UserMustHaveGroupOrdersModeRightsFilterTests
     public async Task InvokeAsync_RoleSeesTheModeMenuItem_CallsNext()
     {
         // Arrange
-        _repository.Setup(r =>
-                r.CheckMenuRight(5, "Admin", 5, 5, "groupOrdersMode", It.IsAny<CancellationToken>()))
+        _repository.Setup(r => r.CheckMenuRight(5, "Admin", 5, 5, "groupOrdersMode", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         // Act

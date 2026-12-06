@@ -79,7 +79,8 @@ public sealed class GetGroupOrderFormLookupsQueryHandler(
             await groupsRepository.GetWeekDays(cancellationToken),
             await groupsRepository.GetLessonStartTimes(cancellationToken),
             await groupsRepository.GetRooms(cancellationToken), groups, studentContracts,
-            StudentTariffs(request, studentContracts, requested), StateResponse(requested.Group, requested, studentNames),
+            StudentTariffs(request, studentContracts, requested),
+            StateResponse(requested.Group, requested, studentNames),
             StateResponse(requested.Target, requested, studentNames), suggestedGroupCode.Value);
     }
 
@@ -164,8 +165,7 @@ public sealed class GetGroupOrderFormLookupsQueryHandler(
         if (fold.NotFitting is { } notFitting)
         {
             OrderNumber number = await repository.GetNumber(notFitting.OrderId, cancellationToken) ??
-                                 throw new InvalidOperationException(
-                                     $"Group order {notFitting.OrderId} has no number");
+                                 throw new InvalidOperationException($"Group order {notFitting.OrderId} has no number");
             return GroupOrderErrors.OrderNoLongerFits(number.ToString());
         }
 
@@ -179,8 +179,7 @@ public sealed class GetGroupOrderFormLookupsQueryHandler(
             }
 
             DateTime? startDate = orders.Find(o =>
-                    o.GroupId == id && o.OrderType is EGroupOrderType.Initial or EGroupOrderType.CreateGroup)
-                ?.OrderDate;
+                o.GroupId == id && o.OrderType is EGroupOrderType.Initial or EGroupOrderType.CreateGroup)?.OrderDate;
             if (fold.States.TryGetValue(id, out GroupState? foldedState))
             {
                 return new RequestedGroup(id, foldedState, startDate);
@@ -188,9 +187,8 @@ public sealed class GetGroupOrderFormLookupsQueryHandler(
 
             GroupState storedState = storedStates[id];
             return new RequestedGroup(id,
-                startDate is null
-                    ? storedState
-                    : storedState with { Teachers = [], Students = [], DayTimePlaces = [] }, startDate);
+                startDate is null ? storedState : storedState with { Teachers = [], Students = [], DayTimePlaces = [] },
+                startDate);
         }
     }
 

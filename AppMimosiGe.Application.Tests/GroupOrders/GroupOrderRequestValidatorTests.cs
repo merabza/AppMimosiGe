@@ -92,7 +92,11 @@ public sealed class GroupOrderRequestValidatorTests
     {
         return new GroupOrderDayTimePlaceRequest
         {
-            WeekDayId = 2, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1, StartDate = withDates ? OrderDate : null
+            WeekDayId = 2,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1,
+            StartDate = withDates ? OrderDate : null
         };
     }
 
@@ -225,8 +229,7 @@ public sealed class GroupOrderRequestValidatorTests
             b.StudentStatusId = null;
         });
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             nameof(GroupErrors.AcademicYearNotFound), nameof(GroupErrors.GroupCodeIsRequired),
             nameof(GroupErrors.CourseNotFound), nameof(GroupErrors.GroupSizeNotFound),
             nameof(GroupErrors.StudentStatusNotFound)
@@ -292,7 +295,8 @@ public sealed class GroupOrderRequestValidatorTests
     [Fact]
     public async Task Validate_StudentTwice_IsRepeated()
     {
-        GroupOrderRequest request = With(Request(EGroupOrderType.AddStudents), b => b.Students = [Student(20), Student(20)]);
+        GroupOrderRequest request = With(Request(EGroupOrderType.AddStudents),
+            b => b.Students = [Student(20), Student(20)]);
 
         Assert.Equal([nameof(GroupOrderErrors.StudentIsRepeated)], await ErrorCodes(request));
     }
@@ -410,8 +414,7 @@ public sealed class GroupOrderRequestValidatorTests
             b.DayTimePlaces = [DayTimePlace(true)];
         });
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             nameof(GroupOrderErrors.PartIsNotAllowedForOrderType),
             nameof(GroupOrderErrors.PartIsNotAllowedForOrderType)
         ], await ErrorCodes(request));
@@ -424,8 +427,7 @@ public sealed class GroupOrderRequestValidatorTests
         _groupsRepository.Setup(r => r.StudentContractExists(20, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _groupsRepository.Setup(r => r.RoomExists(1, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             nameof(GroupErrors.TeacherContractNotFound), nameof(GroupErrors.StudentContractNotFound),
             nameof(GroupErrors.RoomNotFound)
         ], await ErrorCodes(Request(EGroupOrderType.CreateGroup)));
@@ -437,8 +439,8 @@ public sealed class GroupOrderRequestValidatorTests
     {
         _groupsRepository.Setup(r => r.GetDefaultSalarySchemeId(5, It.IsAny<CancellationToken>()))
             .ReturnsAsync((int?)null);
-        GroupOrderRequest request =
-            With(Request(EGroupOrderType.ChangeTeacher), b => b.Teachers = [Teacher(salarySchemaId: null)]);
+        GroupOrderRequest request = With(Request(EGroupOrderType.ChangeTeacher),
+            b => b.Teachers = [Teacher(salarySchemaId: null)]);
 
         Assert.Equal([nameof(GroupErrors.SalarySchemeIsRequired)], await ErrorCodes(request));
     }
@@ -465,8 +467,7 @@ public sealed class GroupOrderRequestValidatorTests
             ];
         });
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             nameof(GroupErrors.FeeMustBePositive), nameof(GroupErrors.HoursCoefficientMustBePositive),
             nameof(GroupErrors.NoteIsTooLong), nameof(GroupErrors.HoursCountMustBePositive)
         ], await ErrorCodes(request));
@@ -496,8 +497,10 @@ public sealed class GroupOrderRequestValidatorTests
         ValidationResult created = await createValidator.ValidateAsync(new CreateGroupOrderCommand(null));
         ValidationResult updated = await updateValidator.ValidateAsync(new UpdateGroupOrderCommand(7, null));
 
-        Assert.Equal(CrudApiErrors.UploadedInformationCouldNotBeDecrypted.Code, Assert.Single(created.Errors).ErrorCode);
-        Assert.Equal(CrudApiErrors.UploadedInformationCouldNotBeDecrypted.Code, Assert.Single(updated.Errors).ErrorCode);
+        Assert.Equal(CrudApiErrors.UploadedInformationCouldNotBeDecrypted.Code,
+            Assert.Single(created.Errors).ErrorCode);
+        Assert.Equal(CrudApiErrors.UploadedInformationCouldNotBeDecrypted.Code,
+            Assert.Single(updated.Errors).ErrorCode);
     }
 
     [Fact]

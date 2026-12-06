@@ -132,10 +132,9 @@ public sealed class GroupOrdersScenarioTests
         await using MimosiGeDbContext context = NewContext();
         var groupsRepository = new GroupsRepository(context);
         return await new DeleteGroupOrderCommandHandler(new GroupOrdersRepository(context), groupsRepository,
-                new GroupRequestValidator(groupsRepository, new StudentContractsRepository(context),
-                    new TeacherContractsRepository(context)), new LessonGeneratorRepository(context),
-                UnitOfWork(context), _claimRights.Object, _timeProvider)
-            .Handle(new DeleteGroupOrderCommand(orderId), CancellationToken.None);
+            new GroupRequestValidator(groupsRepository, new StudentContractsRepository(context),
+                new TeacherContractsRepository(context)), new LessonGeneratorRepository(context), UnitOfWork(context),
+            _claimRights.Object, _timeProvider).Handle(new DeleteGroupOrderCommand(orderId), CancellationToken.None);
     }
 
     private int StoredGroupId(string groupCode)
@@ -182,14 +181,13 @@ public sealed class GroupOrdersScenarioTests
         int fee = await Create(StudentsRequest(EGroupOrderType.ChangeStudentFees, groupA, Day(12, 10),
             Student(21, 7m)));
 
-        Assert.Equal(
-        [
-            (20, Day(11, 30), (DateTime?)null, 6m, createA), (21, Day(12, 7), Day(12, 10), 6m, add),
+        Assert.Equal([
+            (20, Day(11, 30), null, 6m, createA), (21, Day(12, 7), Day(12, 10), 6m, add),
             (21, Day(12, 10), Day(12, 14), 7m, fee)
         ], StoredStudentRows(groupA));
-        Assert.Equal([(21, Day(12, 14), (DateTime?)null, 6m, transfer), (22, Day(11, 30), null, 6m, createB)],
+        Assert.Equal([(21, Day(12, 14), null, 6m, transfer), (22, Day(11, 30), null, 6m, createB)],
             StoredStudentRows(groupB));
-        Assert.Equal([(createA, (int?)1), (add, 2), (createB, 3), (transfer, 4), (fee, 5)], StoredNumbers());
+        Assert.Equal([(createA, 1), (add, 2), (createB, 3), (transfer, 4), (fee, 5)], StoredNumbers());
 
         //D191: B-ს გადაყვანა აკავშირებს A-სთან, ამიტომ მისი შექმნის ბრძანება არ იშლება
         Result refused = await Delete(createB);
@@ -198,22 +196,22 @@ public sealed class GroupOrdersScenarioTests
         //გადაყვანის წაშლა: A-ში 21-ის სტრიქონი ისევ ღიაა, B-ში მისი სტრიქონი იშლება; ნომერი 4 თავიდან არ გაიცემა
         Result deleted = await Delete(transfer);
         Assert.True(deleted.IsSuccess);
-        Assert.Equal(
-        [
-            (20, Day(11, 30), (DateTime?)null, 6m, createA), (21, Day(12, 7), Day(12, 10), 6m, add),
+        Assert.Equal([
+            (20, Day(11, 30), null, 6m, createA), (21, Day(12, 7), Day(12, 10), 6m, add),
             (21, Day(12, 10), null, 7m, fee)
         ], StoredStudentRows(groupA));
-        Assert.Equal([(22, Day(11, 30), (DateTime?)null, 6m, createB)], StoredStudentRows(groupB));
+        Assert.Equal([(22, Day(11, 30), null, 6m, createB)], StoredStudentRows(groupB));
 
         int close = await Create(CloseRequest(groupB, Day(12, 21)));
-        Assert.Equal([(createA, (int?)1), (add, 2), (createB, 3), (fee, 5), (close, 6)], StoredNumbers());
+        Assert.Equal([(createA, 1), (add, 2), (createB, 3), (fee, 5), (close, 6)], StoredNumbers());
         await using MimosiGeDbContext context = NewContext();
         Group storedB = await context.Groups.SingleAsync(g => g.GrpId == groupB);
         Assert.Equal(Day(12, 21), storedB.VoidDate);
         Assert.True(storedB.DirtyLessons);
         GroupOrder storedFee =
             await context.GroupOrders.Include(o => o.GroupOrderStudents).SingleAsync(o => o.Id == fee);
-        Assert.Equal((groupA, 11, 8f), (storedFee.GroupId!.Value, storedFee.AcademicYearId,
-            storedFee.GroupOrderStudents.Single().FourWeekHours!.Value));
+        Assert.Equal((groupA, 11, 8f),
+            (storedFee.GroupId!.Value, storedFee.AcademicYearId,
+                storedFee.GroupOrderStudents.Single().FourWeekHours!.Value));
     }
 }

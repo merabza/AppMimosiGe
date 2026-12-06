@@ -23,17 +23,14 @@ public static class GroupStateMapper
     {
         return new GroupState(
             new GroupFields(group.AcademicYearId, group.GroupCode, group.CourseId, group.GroupSizeId,
-                group.StudentStatusId), group.VoidDate,
-            [
+                group.StudentStatusId), group.VoidDate, [
                 .. group.GroupsByTeachers.OrderBy(t => t.StartDate).ThenBy(t => t.Id).Select(t =>
                     new GroupTeacherRow(t.Id, t.TeacherContractId, t.SalarySchemaId, t.StartDate, t.EndDate))
-            ],
-            [
+            ], [
                 .. group.GroupsByStudents.OrderBy(s => s.StartDate).ThenBy(s => s.GbsId).Select(s =>
                     new GroupStudentRow(s.GbsId, s.StudentContractId, s.FourWeekHours, s.FourWeekFee, s.OneHourFee,
                         s.HoursCoefficient, s.Note, s.StartDate, s.EndDate))
-            ],
-            [
+            ], [
                 .. group.GroupDayTimePlaces.OrderBy(d => d.StartDate).ThenBy(d => d.GdtpId).Select(d =>
                     new GroupDayTimePlaceRow(d.GdtpId, d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId,
                         d.StartDate, d.EndDate))
@@ -148,8 +145,7 @@ public static class GroupStateMapper
     private static GroupSchedule ToSchedule(int grpId, GroupState state, IEnumerable<GroupScheduleMember> members,
         IEnumerable<GroupSchedulePeriod> otherSidePeriods, IReadOnlyDictionary<int, TimeOnly> lessonStartTimes)
     {
-        return new GroupSchedule(grpId, state.Fields.GroupCode, state.VoidDate, [.. members],
-        [
+        return new GroupSchedule(grpId, state.Fields.GroupCode, state.VoidDate, [.. members], [
             .. state.DayTimePlaces.Select(x => new GroupScheduleDayTime(x.WeekDayId,
                 lessonStartTimes[x.LessonStartTimeId], x.HoursCount, x.StartDate, x.EndDate))
         ], [.. otherSidePeriods]);

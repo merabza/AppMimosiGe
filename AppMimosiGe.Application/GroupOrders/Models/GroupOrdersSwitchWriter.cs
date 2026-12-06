@@ -15,8 +15,7 @@ public static class GroupOrdersSwitchWriter
     ///     Id-ით პოულობს და მას navigation-ით უკავშირდება: ხაზის Id-ს SaveChanges ჩაწერს. ნომერი, გამოცემა და ბეჭდვის
     ///     მონაცემები საწყის ბრძანებას არ აქვს (D192, D193)
     /// </summary>
-    public static GroupOrder CreateInitialOrder(Group group, GroupOrderData initialOrder, string userName,
-        DateTime now)
+    public static GroupOrder CreateInitialOrder(Group group, GroupOrderData initialOrder, string userName, DateTime now)
     {
         var order = new GroupOrder
         {

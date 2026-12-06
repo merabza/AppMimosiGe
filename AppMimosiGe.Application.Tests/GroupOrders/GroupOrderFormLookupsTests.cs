@@ -9,11 +9,12 @@ namespace AppMimosiGe.Application.Tests.GroupOrders;
 
 public sealed class GroupOrderFormLookupsTests
 {
-    private static readonly Dictionary<int, string> Names =
-        new() { [20] = "Beta Bob / 6.020", [21] = "Alpha Ann / 6.021", [22] = "Gamma Gia / 6.022" };
+    private static readonly Dictionary<int, string> Names = new()
+    {
+        [20] = "Beta Bob / 6.020", [21] = "Alpha Ann / 6.021", [22] = "Gamma Gia / 6.022"
+    };
 
-    private static GroupStudentContractLookupResponse Contract(int scId,
-        params StudentContractDetailResponse[] tariffs)
+    private static GroupStudentContractLookupResponse Contract(int scId, params StudentContractDetailResponse[] tariffs)
     {
         return new GroupStudentContractLookupResponse(scId, $"კონტრაქტი {scId}", [.. tariffs]);
     }
@@ -29,8 +30,8 @@ public sealed class GroupOrderFormLookupsTests
     [Fact]
     public void ToGroupState_MapsTheFieldsAndTheRowsActiveOnTheOrderDate()
     {
-        GroupState state = State(teachers:
-            [TeacherRow(Day(9, 1), Day(12, 1)), new GroupTeacherRow(7, 6, 9, Day(12, 1), null)], students:
+        GroupState state = State(
+            teachers: [TeacherRow(Day(9, 1), Day(12, 1)), new GroupTeacherRow(7, 6, 9, Day(12, 1), null)], students:
             [
                 StudentRow(Day(9, 1)), StudentLineRow(5, 21, Day(9, 1), Day(10, 1)),
                 StudentLineRow(6, 22, Day(9, 15), null, 7m, "შენიშვნა")
@@ -83,8 +84,7 @@ public sealed class GroupOrderFormLookupsTests
     [Fact]
     public void StudentTariffs_TakeTheDetailOfTheCourseAndSize()
     {
-        List<GroupOrderStudentTariffResponse> tariffs = GroupOrderFormLookups.StudentTariffs(
-        [
+        List<GroupOrderStudentTariffResponse> tariffs = GroupOrderFormLookups.StudentTariffs([
             Contract(20, Detail(5, 2, 9m), Detail(6, 2, 6m)), Contract(21, Detail(6, 3, 7m)),
             Contract(22, Detail(6, 2, 7m))
         ], 6, 2);
@@ -103,8 +103,7 @@ public sealed class GroupOrderFormLookupsTests
         GroupFields target = Fields with { CourseId = 6, GroupSizeId = 3 };
         GroupStudentRow sourceRow = StudentLineRow(5, 21, Day(9, 1), null, 7m) with { HoursCoefficient = 1.5f };
 
-        List<GroupOrderStudentTariffResponse> tariffs = GroupOrderFormLookups.TransferStudentTariffs(
-        [
+        List<GroupOrderStudentTariffResponse> tariffs = GroupOrderFormLookups.TransferStudentTariffs([
             Contract(20, Detail(6, 3, 9m)), Contract(21, Detail(6, 2, 6m)), Contract(22, Detail(6, 2, 6m)),
             Contract(23, Detail(6, 3, 10m))
         ], target, [StudentRow(Day(9, 1)), sourceRow]);

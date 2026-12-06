@@ -20,12 +20,11 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
     public async Task<List<GroupOrderData>> GetOrders(IReadOnlyCollection<int> groupIds,
         CancellationToken cancellationToken = default)
     {
-        List<GroupOrder> orders = await context.GroupOrders.AsNoTracking()
-            .Include(o => o.GroupOrderTeachers).Include(o => o.GroupOrderStudents)
-            .Include(o => o.GroupOrderDayTimePlaces).AsSplitQuery()
-            .Where(o => o.GroupId != null && groupIds.Contains(o.GroupId.Value) ||
-                        o.TargetGroupId != null && groupIds.Contains(o.TargetGroupId.Value))
-            .OrderBy(o => o.OrderDate).ThenBy(o => o.Id).ToListAsync(cancellationToken);
+        List<GroupOrder> orders = await context.GroupOrders.AsNoTracking().Include(o => o.GroupOrderTeachers)
+            .Include(o => o.GroupOrderStudents).Include(o => o.GroupOrderDayTimePlaces).AsSplitQuery().Where(o =>
+                o.GroupId != null && groupIds.Contains(o.GroupId.Value) ||
+                o.TargetGroupId != null && groupIds.Contains(o.TargetGroupId.Value)).OrderBy(o => o.OrderDate)
+            .ThenBy(o => o.Id).ToListAsync(cancellationToken);
         return [.. orders.Select(GroupOrderEntityMapper.ToData)];
     }
 
@@ -49,15 +48,14 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
         return context.Groups.AnyAsync(g => g.GrpId == grpId, cancellationToken);
     }
 
-    public async Task<bool> GroupCodeIsTaken(int academicYearId, string groupCode, int? exceptGrpId,
-        int? exceptOrderId, CancellationToken cancellationToken = default)
+    public async Task<bool> GroupCodeIsTaken(int academicYearId, string groupCode, int? exceptGrpId, int? exceptOrderId,
+        CancellationToken cancellationToken = default)
     {
         return await context.Groups.AnyAsync(
-                   g => g.AcademicYearId == academicYearId && g.GroupCode == groupCode && g.GrpId != exceptGrpId,
-                   cancellationToken) ||
-               await context.GroupOrders.AnyAsync(
-                   o => o.IsPaused && o.AcademicYearId == academicYearId && o.GroupCode == groupCode &&
-                        o.Id != exceptOrderId, cancellationToken);
+            g => g.AcademicYearId == academicYearId && g.GroupCode == groupCode && g.GrpId != exceptGrpId,
+            cancellationToken) || await context.GroupOrders.AnyAsync(
+            o => o.IsPaused && o.AcademicYearId == academicYearId && o.GroupCode == groupCode && o.Id != exceptOrderId,
+            cancellationToken);
     }
 
     public async Task<GroupOrdersModeResponse> GetMode(CancellationToken cancellationToken = default)
@@ -154,15 +152,16 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
     public async Task RemoveGroup(Group group, int? keptOrderId, CancellationToken cancellationToken = default)
     {
         int groupId = group.GrpId;
-        context.LessonsByStudents.RemoveRange(await context.LessonsByStudents
-            .Where(x => x.Lesson.GroupId == groupId).ToListAsync(cancellationToken));
+        context.LessonsByStudents.RemoveRange(await context.LessonsByStudents.Where(x => x.Lesson.GroupId == groupId)
+            .ToListAsync(cancellationToken));
         context.Lessons.RemoveRange(await context.Lessons.Where(x => x.GroupId == groupId)
             .ToListAsync(cancellationToken));
         context.GroupOrders.RemoveRange(await context.GroupOrders.Include(o => o.GroupOrderTeachers)
             .Include(o => o.GroupOrderStudents).Include(o => o.GroupOrderDayTimePlaces).AsSplitQuery()
             .Where(o => o.GroupId == groupId && o.Id != keptOrderId).ToListAsync(cancellationToken));
-        await RemoveRows(new GroupRemovedRows([.. group.GroupsByTeachers], [.. group.GroupsByStudents],
-            [.. group.GroupDayTimePlaces]), cancellationToken);
+        await RemoveRows(
+            new GroupRemovedRows([.. group.GroupsByTeachers], [.. group.GroupsByStudents],
+                [.. group.GroupDayTimePlaces]), cancellationToken);
         context.Groups.Remove(group);
     }
 
@@ -203,19 +202,21 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
         var order = await context.GroupOrders.AsNoTracking().Where(o => o.Id == orderId).Select(o => new
         {
             Order = o,
-            Teachers = o.GroupOrderTeachers.OrderBy(t => t.StartDate).ThenBy(t => t.Id)
-                .Select(t => new GroupOrderTeacherResponse(t.Id, t.TeacherContractId, t.SalarySchemaId, t.StartDate,
-                    t.EndDate)).ToList(),
+            Teachers =
+                o.GroupOrderTeachers.OrderBy(t => t.StartDate).ThenBy(t => t.Id).Select(t =>
+                    new GroupOrderTeacherResponse(t.Id, t.TeacherContractId, t.SalarySchemaId, t.StartDate,
+                        t.EndDate)).ToList(),
             Students = o.GroupOrderStudents
-                .OrderBy(s => s.StudentContract.StudentHuman.LastName + " " + s.StudentContract.StudentHuman.FirstName +
-                              " / " + s.StudentContract.ContractNumber).ThenBy(s => s.StartDate).ThenBy(s => s.Id)
+                .OrderBy(s =>
+                    s.StudentContract.StudentHuman.LastName + " " + s.StudentContract.StudentHuman.FirstName +
+                    " / " + s.StudentContract.ContractNumber).ThenBy(s => s.StartDate).ThenBy(s => s.Id)
                 .Select(s => new GroupOrderStudentResponse(s.Id, s.StudentContractId,
-                    s.StudentContract.StudentHuman.LastName + " " + s.StudentContract.StudentHuman.FirstName + " / " +
-                    s.StudentContract.ContractNumber, s.FourWeekHours, s.FourWeekFee, s.OneHourFee, s.HoursCoefficient,
-                    s.Note, s.StartDate, s.EndDate)).ToList(),
-            DayTimePlaces = o.GroupOrderDayTimePlaces.OrderBy(d => d.StartDate).ThenBy(d => d.Id)
-                .Select(d => new GroupOrderDayTimePlaceResponse(d.Id, d.WeekDayId, d.LessonStartTimeId, d.HoursCount,
-                    d.RoomId, d.StartDate, d.EndDate)).ToList()
+                    s.StudentContract.StudentHuman.LastName + " " + s.StudentContract.StudentHuman.FirstName +
+                    " / " + s.StudentContract.ContractNumber, s.FourWeekHours, s.FourWeekFee, s.OneHourFee,
+                    s.HoursCoefficient, s.Note, s.StartDate, s.EndDate)).ToList(),
+            DayTimePlaces = o.GroupOrderDayTimePlaces.OrderBy(d => d.StartDate).ThenBy(d => d.Id).Select(d =>
+                new GroupOrderDayTimePlaceResponse(d.Id, d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId,
+                    d.StartDate, d.EndDate)).ToList()
         }).SingleOrDefaultAsync(cancellationToken);
         if (order is null)
         {
@@ -240,8 +241,7 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
 
     //ჯგუფის ველების სახელები ჯგუფიდან მოდის, დაპაუზებულ შექმნის ბრძანებას კი, რომელსაც ჯგუფი ჯერ არ აქვს, საკუთარი
     //ველებიდან. ზომა „ადგილები-დასახელება", როგორც ჯგუფის ფორმაში
-    public async Task<GroupOrderPrintSource?> GetPrintSource(int orderId,
-        CancellationToken cancellationToken = default)
+    public async Task<GroupOrderPrintSource?> GetPrintSource(int orderId, CancellationToken cancellationToken = default)
     {
         GroupOrderData? order = await GetOrder(orderId, cancellationToken);
         if (order is null)
@@ -290,14 +290,14 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
             .ToDictionaryAsync(x => x.ScId, x => x.Name, cancellationToken);
         Dictionary<int, string> salarySchemes = await context.TeacherSalarySchemes.AsNoTracking()
             .ToDictionaryAsync(x => x.Id, x => x.SchemaName, cancellationToken);
-        Dictionary<int, string> weekDays =
-            await context.WeekDays.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+        Dictionary<int, string> weekDays = await context.WeekDays.AsNoTracking()
+            .ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
         //სახელი "HH:mm" (LessonStartTime.Name) მხოლოდ ჩატვირთვის შემდეგ იქმნება
         Dictionary<int, string> lessonStartTimes =
             (await context.LessonStartTimes.AsNoTracking().ToListAsync(cancellationToken)).ToDictionary(x => x.LstId,
                 x => x.Name);
-        Dictionary<int, string> rooms =
-            await context.Rooms.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.RoomName, cancellationToken);
+        Dictionary<int, string> rooms = await context.Rooms.AsNoTracking()
+            .ToDictionaryAsync(x => x.Id, x => x.RoomName, cancellationToken);
         return new GroupOrderPrintNames(teachers, salarySchemes, students, weekDays, lessonStartTimes, rooms);
     }
 
@@ -313,9 +313,9 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
     public Task<List<GroupOrderGroupLookupResponse>> GetGroupLookups(int academicYearId,
         CancellationToken cancellationToken = default)
     {
-        return context.Groups.AsNoTracking().Where(g => g.AcademicYearId == academicYearId)
-            .OrderBy(g => g.GroupCode).ThenBy(g => g.GrpId).Select(g => new GroupOrderGroupLookupResponse(g.GrpId,
-                g.GroupCode, g.AcademicYearId, g.CourseId, g.GroupSizeId, g.VoidDate,
+        return context.Groups.AsNoTracking().Where(g => g.AcademicYearId == academicYearId).OrderBy(g => g.GroupCode)
+            .ThenBy(g => g.GrpId).Select(g => new GroupOrderGroupLookupResponse(g.GrpId, g.GroupCode, g.AcademicYearId,
+                g.CourseId, g.GroupSizeId, g.VoidDate,
                 context.GroupOrders.Any(o => o.GroupId == g.GrpId && !o.IsPaused &&
                                              (o.OrderType == EGroupOrderType.Initial ||
                                               o.OrderType == EGroupOrderType.CreateGroup))))
@@ -446,8 +446,7 @@ public sealed class GroupOrdersRepository(IMimosiGeDbContext context) : IGroupOr
                 EGroupOrderSortField.AcademicYearName => Order(query, ordered, r => r.AcademicYearName, ascending),
                 EGroupOrderSortField.GroupCode => Order(query, ordered, r => r.GroupCode, ascending),
                 EGroupOrderSortField.TargetGroupCode => Order(query, ordered, r => r.TargetGroupCode, ascending),
-                _ => throw new ArgumentOutOfRangeException(nameof(sortFields), sortField.Field,
-                    "უცნობი დალაგების ველი")
+                _ => throw new ArgumentOutOfRangeException(nameof(sortFields), sortField.Field, "უცნობი დალაგების ველი")
             };
         }
 

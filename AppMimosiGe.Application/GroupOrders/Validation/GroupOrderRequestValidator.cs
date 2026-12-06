@@ -28,20 +28,21 @@ public sealed class GroupOrderRequestValidator : AbstractValidator<GroupOrderReq
         RuleFor(x => x.Students).NotNull();
         RuleFor(x => x.DayTimePlaces).NotNull();
 
-        When(x => Enum.IsDefined((EGroupOrderType)x.OrderType) && x.Teachers is not null && x.Students is not null &&
-                  x.DayTimePlaces is not null, () =>
-        {
-            AddGroupRules(repository);
-            AddGroupFieldRules(studentContractsRepository);
-            AddLineCountRules();
-            AddStudentTariffRules();
-            AddLineDateRules();
-            RuleForEach(x => x.Teachers)
-                .SetValidator(new GroupOrderTeacherRequestValidator(groupsRepository, teacherContractsRepository));
-            RuleForEach(x => x.Students).SetValidator(new GroupOrderStudentRequestValidator(groupsRepository));
-            RuleForEach(x => x.DayTimePlaces)
-                .SetValidator(new GroupOrderDayTimePlaceRequestValidator(groupsRepository));
-        });
+        When(
+            x => Enum.IsDefined((EGroupOrderType)x.OrderType) && x.Teachers is not null && x.Students is not null &&
+                 x.DayTimePlaces is not null, () =>
+            {
+                AddGroupRules(repository);
+                AddGroupFieldRules(studentContractsRepository);
+                AddLineCountRules();
+                AddStudentTariffRules();
+                AddLineDateRules();
+                RuleForEach(x => x.Teachers)
+                    .SetValidator(new GroupOrderTeacherRequestValidator(groupsRepository, teacherContractsRepository));
+                RuleForEach(x => x.Students).SetValidator(new GroupOrderStudentRequestValidator(groupsRepository));
+                RuleForEach(x => x.DayTimePlaces)
+                    .SetValidator(new GroupOrderDayTimePlaceRequestValidator(groupsRepository));
+            });
     }
 
     //ბრძანებები 2–10 ჯგუფს ეხება, გადაყვანა სამიზნე ჯგუფსაც. საწყისი და შექმნის ბრძანების ჯგუფს სერვერი იცნობს
@@ -55,8 +56,7 @@ public sealed class GroupOrderRequestValidator : AbstractValidator<GroupOrderReq
         RuleFor(x => x.GroupId).Null().WithError(GroupOrderErrors.PartIsNotAllowedForOrderType)
             .When(x => Type(x) == EGroupOrderType.Initial);
 
-        RuleFor(x => x.TargetGroupId).NotNull().WithError(GroupOrderErrors.TargetGroupIsRequired)
-            .When(IsTransfer);
+        RuleFor(x => x.TargetGroupId).NotNull().WithError(GroupOrderErrors.TargetGroupIsRequired).When(IsTransfer);
         RuleFor(x => x.TargetGroupId).MustAsync((id, ct) => repository.GroupExists(id!.Value, ct))
             .WithError(GroupOrderErrors.TargetGroupNotFound).When(x => IsTransfer(x) && x.TargetGroupId is not null);
         RuleFor(x => x.TargetGroupId).Must((request, targetGroupId) => targetGroupId != request.GroupId)
@@ -70,7 +70,8 @@ public sealed class GroupOrderRequestValidator : AbstractValidator<GroupOrderReq
     private void AddGroupFieldRules(IStudentContractsRepository studentContractsRepository)
     {
         RuleFor(x => x.AcademicYearId)
-            .MustAsync(async (id, ct) => id is { } value && await studentContractsRepository.AcademicYearExists(value, ct))
+            .MustAsync(async (id, ct) =>
+                id is { } value && await studentContractsRepository.AcademicYearExists(value, ct))
             .WithError(GroupErrors.AcademicYearNotFound).When(CreatesGroup);
         RuleFor(x => x.GroupCode).NotEmpty().WithError(GroupErrors.GroupCodeIsRequired).When(CreatesGroup);
         RuleFor(x => x.GroupCode).Must(code => code!.Trim().Length <= GroupRequestValidator.GroupCodeMaxLength)
@@ -127,8 +128,7 @@ public sealed class GroupOrderRequestValidator : AbstractValidator<GroupOrderReq
             .Must((request, line) => line.FourWeekFee is not null && line.OneHourFee is not null &&
                                      line.HoursCoefficient is not null &&
                                      (!IsInitial(request) || line.FourWeekHours is not null))
-            .WithError(GroupOrderErrors.StudentTariffIsRequired)
-            .When(x => Type(x) != EGroupOrderType.RemoveStudents);
+            .WithError(GroupOrderErrors.StudentTariffIsRequired).When(x => Type(x) != EGroupOrderType.RemoveStudents);
         RuleForEach(x => x.Students)
             .Must(line => line.FourWeekFee is null && line.OneHourFee is null && line.HoursCoefficient is null)
             .WithError(GroupOrderErrors.PartIsNotAllowedForOrderType)
@@ -141,12 +141,12 @@ public sealed class GroupOrderRequestValidator : AbstractValidator<GroupOrderReq
     //სტრიქონი მისი თარიღიდან იწყება
     private void AddLineDateRules()
     {
-        RuleForEach(x => x.Teachers).Must(line => line.StartDate is not null)
-            .WithError(GroupErrors.StartDateIsRequired).When(IsInitial);
+        RuleForEach(x => x.Teachers).Must(line => line.StartDate is not null).WithError(GroupErrors.StartDateIsRequired)
+            .When(IsInitial);
         RuleForEach(x => x.Teachers).Must(line => line.StartDate is null && line.EndDate is null)
             .WithError(GroupOrderErrors.PartIsNotAllowedForOrderType).When(x => !IsInitial(x));
-        RuleForEach(x => x.Students).Must(line => line.StartDate is not null)
-            .WithError(GroupErrors.StartDateIsRequired).When(IsInitial);
+        RuleForEach(x => x.Students).Must(line => line.StartDate is not null).WithError(GroupErrors.StartDateIsRequired)
+            .When(IsInitial);
         RuleForEach(x => x.Students).Must(line => line.StartDate is null && line.EndDate is null)
             .WithError(GroupOrderErrors.PartIsNotAllowedForOrderType).When(x => !IsInitial(x));
         RuleForEach(x => x.DayTimePlaces).Must(line => line.StartDate is not null)

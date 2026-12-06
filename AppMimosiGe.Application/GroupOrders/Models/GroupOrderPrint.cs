@@ -18,8 +18,7 @@ public static class GroupOrderPrint
     /// </summary>
     public static bool ShowsPreviousState(EGroupOrderType orderType)
     {
-        return ShowsPreviousTeacher(orderType) || ShowsPreviousSchedule(orderType) ||
-               ShowsPreviousTariffs(orderType);
+        return ShowsPreviousTeacher(orderType) || ShowsPreviousSchedule(orderType) || ShowsPreviousTariffs(orderType);
     }
 
     /// <summary>
@@ -56,9 +55,9 @@ public static class GroupOrderPrint
         List<GroupOrderPrintDayTimePlaceResponse> previousDayTimePlaces =
             ShowsPreviousSchedule(order.OrderType) && previous is not null
                 ? DayTimePlaces(
-                    previous.DayTimePlaces.Where(d => GroupActivity.IsRowActiveOn(d.StartDate, d.EndDate,
-                        order.OrderDate)).Select(d => (d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId)),
-                    names)
+                    previous.DayTimePlaces
+                        .Where(d => GroupActivity.IsRowActiveOn(d.StartDate, d.EndDate, order.OrderDate))
+                        .Select(d => (d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId)), names)
                 : [];
 
         return new GroupOrderPrintResponse(order.Id, (int)order.OrderType, number.ToString(), issueDate,
@@ -66,7 +65,9 @@ public static class GroupOrderPrint
             source.SignerName ?? string.Empty, source.GroupCode, source.TargetGroupCode, source.AcademicYearName,
             source.CourseName, source.GroupSizeName, source.StudentStatusName,
             order.Teachers is [var line, ..] ? Teacher(line.TeacherContractId, line.SalarySchemaId, names) : null,
-            PreviousTeacher(order, previous) is { } row ? Teacher(row.TeacherContractId, row.SalarySchemaId, names) : null,
+            PreviousTeacher(order, previous) is { } row
+                ? Teacher(row.TeacherContractId, row.SalarySchemaId, names)
+                : null,
             DayTimePlaces(order.DayTimePlaces.Select(d => (d.WeekDayId, d.LessonStartTimeId, d.HoursCount, d.RoomId)),
                 names), previousDayTimePlaces, Students(order, previous, names));
     }
@@ -130,9 +131,9 @@ public static class GroupOrderPrint
                         s.StudentContractId == line.StudentContractId &&
                         GroupActivity.IsRowActiveOn(s.StartDate, s.EndDate, order.OrderDate))
                     : null;
-                return new GroupOrderPrintStudentResponse(names.Students[line.StudentContractId],
-                    line.FourWeekHours, line.OneHourFee, line.FourWeekFee, line.Note, previousRow?.FourWeekHours,
-                    previousRow?.OneHourFee, previousRow?.FourWeekFee);
+                return new GroupOrderPrintStudentResponse(names.Students[line.StudentContractId], line.FourWeekHours,
+                    line.OneHourFee, line.FourWeekFee, line.Note, previousRow?.FourWeekHours, previousRow?.OneHourFee,
+                    previousRow?.FourWeekFee);
             }).OrderBy(s => s.StudentName, StringComparer.Ordinal)
         ];
     }

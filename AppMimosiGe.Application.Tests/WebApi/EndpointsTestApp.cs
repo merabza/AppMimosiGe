@@ -150,8 +150,8 @@ internal static class EndpointsTestApp
         builder.Services.AddSingleton(Mock.Of<ICommandHandler<CreateGroupOrderCommand, int>>());
         builder.Services.AddSingleton(Mock.Of<ICommandHandler<UpdateGroupOrderCommand>>());
         builder.Services.AddSingleton(Mock.Of<ICommandHandler<DeleteGroupOrderCommand>>());
-        builder.Services.AddSingleton(Mock
-            .Of<ICommandHandler<SwitchToGroupOrdersCommand, SwitchToGroupOrdersResponse>>());
+        builder.Services.AddSingleton(
+            Mock.Of<ICommandHandler<SwitchToGroupOrdersCommand, SwitchToGroupOrdersResponse>>());
         builder.Services.AddSingleton(Mock
             .Of<ICommandHandler<SwitchToGroupEditingCommand, SwitchToGroupEditingResponse>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetGroupOrdersExportFileQuery, GroupOrdersExportFile>>());

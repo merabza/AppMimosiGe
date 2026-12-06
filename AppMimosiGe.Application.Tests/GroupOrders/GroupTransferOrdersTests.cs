@@ -43,8 +43,8 @@ public sealed class GroupTransferOrdersTests
     [Fact]
     public void Transfer_EndsTheSourceRowAndStartsTheTargetRow()
     {
-        GroupOrdersFoldResult result =
-            Fold(SourceInitial, TargetInitial, Transfer(3, 10, 1, StudentLine(71, 20, 7m, "გადავიდა")));
+        GroupOrdersFoldResult result = Fold(SourceInitial, TargetInitial,
+            Transfer(3, 10, 1, StudentLine(71, 20, 7m, "გადავიდა")));
 
         Assert.Equal([StudentLineRow(21, 20, Day(9, 1), Day(10, 1)), StudentLineRow(22, 30, Day(9, 1), null)],
             result.States[Source].Students);
@@ -91,8 +91,7 @@ public sealed class GroupTransferOrdersTests
         Assert.Equal([StudentLineRow(21, 20, Day(9, 1), Day(10, 1)), StudentLineRow(22, 30, Day(9, 1), Day(10, 1))],
             result.States[Source].Students);
         Assert.Null(result.States[Source].VoidDate);
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(31, 40, Day(9, 1), null), StudentLineRow(71, 20, Day(10, 1), null),
             StudentLineRow(72, 30, Day(10, 1), null)
         ], result.States[Target].Students);
@@ -103,13 +102,15 @@ public sealed class GroupTransferOrdersTests
     public void Transfer_BackToTheSource_ContinuesTheRowsInBothGroups()
     {
         GroupOrderData back = StudentsOrder(4, EGroupOrderType.TransferStudents, Day(11, 1), Target,
-            StudentLine(81, 20)) with { TargetGroupId = Source };
+                StudentLine(81, 20)) with
+            {
+                TargetGroupId = Source
+            };
 
-        GroupOrdersFoldResult result =
-            Fold(SourceInitial, TargetInitial, Transfer(3, 10, 1, StudentLine(71, 20)), back);
+        GroupOrdersFoldResult result = Fold(SourceInitial, TargetInitial, Transfer(3, 10, 1, StudentLine(71, 20)),
+            back);
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(10, 1)), StudentLineRow(22, 30, Day(9, 1), null),
             StudentLineRow(81, 20, Day(11, 1), null)
         ], result.States[Source].Students);
@@ -140,8 +141,10 @@ public sealed class GroupTransferOrdersTests
     [InlineData(11, 7)]
     public void Transfer_TargetOfAnotherYearOrCourse_DoesNotFit(int academicYearId, int courseId)
     {
-        GroupOrderData targetInitial =
-            TargetInitial with { Fields = Fields with { AcademicYearId = academicYearId, CourseId = courseId } };
+        GroupOrderData targetInitial = TargetInitial with
+        {
+            Fields = Fields with { AcademicYearId = academicYearId, CourseId = courseId }
+        };
 
         Assert.Equal(new GroupOrderNotFitting(3, GroupOrderErrors.TargetGroupDoesNotMatch),
             NotFitting(SourceInitial, targetInitial, Transfer(3, 10, 1, StudentLine(71, 20))));
@@ -166,8 +169,8 @@ public sealed class GroupTransferOrdersTests
     [InlineData(10, 2, true)]
     public void Transfer_TargetVoidDate_IsTheFirstClosedDay(int month, int day, bool fits)
     {
-        GroupOrderNotFitting? notFitting = NotFitting(SourceInitial,
-            TargetInitial with { VoidDate = Day(month, day) }, Transfer(3, 10, 1, StudentLine(71, 20)));
+        GroupOrderNotFitting? notFitting = NotFitting(SourceInitial, TargetInitial with { VoidDate = Day(month, day) },
+            Transfer(3, 10, 1, StudentLine(71, 20)));
 
         Assert.Equal(fits ? null : new GroupOrderNotFitting(3, GroupOrderErrors.TargetGroupIsNotOpen), notFitting);
     }
@@ -178,11 +181,10 @@ public sealed class GroupTransferOrdersTests
     [InlineData(10, 2, true)]
     public void Transfer_SourceVoidDate_IsTheFirstClosedDay(int month, int day, bool fits)
     {
-        GroupOrderNotFitting? notFitting = NotFitting(SourceInitial with { VoidDate = Day(month, day) },
-            TargetInitial, Transfer(3, 10, 1, StudentLine(71, 20)));
+        GroupOrderNotFitting? notFitting = NotFitting(SourceInitial with { VoidDate = Day(month, day) }, TargetInitial,
+            Transfer(3, 10, 1, StudentLine(71, 20)));
 
-        Assert.Equal(fits ? null : new GroupOrderNotFitting(3, GroupOrderErrors.GroupIsClosedOnOrderDate),
-            notFitting);
+        Assert.Equal(fits ? null : new GroupOrderNotFitting(3, GroupOrderErrors.GroupIsClosedOnOrderDate), notFitting);
     }
 
     //D190: გადაყვანა ორივე ჯგუფის ბრძანებაა, ამიტომ მის დღეს ვერც „საიდან“ დაიხურება და ვერც „სად“

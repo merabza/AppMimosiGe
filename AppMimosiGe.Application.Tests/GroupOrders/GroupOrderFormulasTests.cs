@@ -7,6 +7,32 @@ namespace AppMimosiGe.Application.Tests.GroupOrders;
 //საათებისა და ფასის ფორმულები (D187)
 public sealed class GroupOrderFormulasTests
 {
+    public static TheoryData<decimal, decimal, float, bool> FeeCases =>
+        new()
+        {
+            { 72m, 6m, 12f, true },
+            //ზუსტად 0.01 ჯერ კიდევ ესადაგება, როგორც r30-ში (Abs(…) > 0.01)
+            { 72.01m, 6m, 12f, true },
+            { 71.99m, 6m, 12f, true },
+            { 72.0101m, 6m, 12f, false },
+            { 71.9899m, 6m, 12f, false },
+            { 48m, 6m, 12f, false },
+            //ფასი 2-ზე მეტი ათწილადით (D58): 16.6667 × 12 = 200.0004
+            { 200m, 16.6667m, 12f, true },
+            //1.5 საათი კვირაში → 6
+            { 36m, 6m, 6f, true }
+        };
+
+    public static TheoryData<decimal, bool> FeesForSixPointSixHours =>
+        new()
+        {
+            { 66m, true },
+            { 65.99m, true },
+            { 66.01m, true },
+            { 65.9899m, false },
+            { 66.0101m, false }
+        };
+
     //[StartDate, EndDate): ითვლება მხოლოდ d დღეს მოქმედი სტრიქონები; დასრულების დღეს სტრიქონი აღარ ითვლება
     [Theory]
     [InlineData(9, 30, 3f)]
@@ -67,21 +93,6 @@ public sealed class GroupOrderFormulasTests
         Assert.Equal(66m, GroupOrderFormulas.FourWeekFee(10m, GroupOrderFormulas.FourWeekHours(1.1f, 1.5f)));
     }
 
-    public static TheoryData<decimal, decimal, float, bool> FeeCases => new()
-    {
-        { 72m, 6m, 12f, true },
-        //ზუსტად 0.01 ჯერ კიდევ ესადაგება, როგორც r30-ში (Abs(…) > 0.01)
-        { 72.01m, 6m, 12f, true },
-        { 71.99m, 6m, 12f, true },
-        { 72.0101m, 6m, 12f, false },
-        { 71.9899m, 6m, 12f, false },
-        { 48m, 6m, 12f, false },
-        //ფასი 2-ზე მეტი ათწილადით (D58): 16.6667 × 12 = 200.0004
-        { 200m, 16.6667m, 12f, true },
-        //1.5 საათი კვირაში → 6
-        { 36m, 6m, 6f, true }
-    };
-
     //|4 კვირის გადასახადი − საათის ფასი × 4 კვირის საათები| ≤ 0.01
     [Theory]
     [MemberData(nameof(FeeCases))]
@@ -90,15 +101,6 @@ public sealed class GroupOrderFormulasTests
     {
         Assert.Equal(matches, GroupOrderFormulas.FeeMatchesHours(fourWeekFee, oneHourFee, fourWeekHours));
     }
-
-    public static TheoryData<decimal, bool> FeesForSixPointSixHours => new()
-    {
-        { 66m, true },
-        { 65.99m, true },
-        { 66.01m, true },
-        { 65.9899m, false },
-        { 66.0101m, false }
-    };
 
     //კოეფიციენტი 1.1 და 1.5 საათი: float-ის საათები (≈ 6.6) 7 ციფრამდე მრგვალდება, როგორც r30-ში, ამიტომ ზუსტად
     //0.01-იანი სხვაობა ზღვრის ორივე მხარეს ესადაგება

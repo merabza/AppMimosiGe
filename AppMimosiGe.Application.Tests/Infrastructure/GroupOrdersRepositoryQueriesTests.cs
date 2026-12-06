@@ -83,14 +83,22 @@ public sealed class GroupOrdersRepositoryQueriesTests : IDisposable
         initial1.GroupOrderStudents.Add(StudentLine(201, 20, Day(9, 1)));
         initial1.GroupOrderDayTimePlaces.Add(new GroupOrderDayTimePlace
         {
-            Id = 301, WeekDayId = 1, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1, StartDate = Day(9, 1)
+            Id = 301,
+            WeekDayId = 1,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1,
+            StartDate = Day(9, 1)
         });
         GroupOrder initial2 = Order(2, EGroupOrderType.Initial, Day(9, 1), 2);
         SetFields(initial2, "602", 3);
         GroupOrder transfer = Numbered(Order(3, EGroupOrderType.TransferStudents, Day(10, 1), 1), 26, 1);
         transfer.TargetGroupId = 2;
         GroupOrder changeTeacher = Numbered(Order(4, EGroupOrderType.ChangeTeacher, Day(12, 1), 1), 26, 2);
-        changeTeacher.GroupOrderTeachers.Add(new GroupOrderTeacher { Id = 401, TeacherContractId = 6, SalarySchemaId = 9 });
+        changeTeacher.GroupOrderTeachers.Add(new GroupOrderTeacher
+        {
+            Id = 401, TeacherContractId = 6, SalarySchemaId = 9
+        });
         GroupOrder paused = Numbered(Order(5, EGroupOrderType.CreateGroup, Day(12, 1), null), 26, 3);
         paused.IsPaused = true;
         SetFields(paused, "1002", 2);
@@ -103,23 +111,46 @@ public sealed class GroupOrdersRepositoryQueriesTests : IDisposable
         _context.GroupsByTeachers.AddRange(
             new GroupByTeacher
             {
-                Id = 11, GroupId = 1, TeacherContractId = 5, SalarySchemaId = 8, StartDate = Day(9, 1),
-                EndDate = Day(12, 1), GroupOrderTeacherId = 101
-            },
-            new GroupByTeacher
+                Id = 11,
+                GroupId = 1,
+                TeacherContractId = 5,
+                SalarySchemaId = 8,
+                StartDate = Day(9, 1),
+                EndDate = Day(12, 1),
+                GroupOrderTeacherId = 101
+            }, new GroupByTeacher
             {
-                Id = 12, GroupId = 1, TeacherContractId = 6, SalarySchemaId = 9, StartDate = Day(12, 1),
+                Id = 12,
+                GroupId = 1,
+                TeacherContractId = 6,
+                SalarySchemaId = 9,
+                StartDate = Day(12, 1),
                 GroupOrderTeacherId = 401
             });
         _context.GroupsByStudents.Add(new GroupByStudent
         {
-            GbsId = 21, GroupId = 1, StudentContractId = 20, FourWeekHours = 8, FourWeekFee = 48, OneHourFee = 6,
-            HoursCoefficient = 1, Note = "note", StartDate = Day(9, 1), EndDate = Day(10, 1), GroupOrderStudentId = 201
+            GbsId = 21,
+            GroupId = 1,
+            StudentContractId = 20,
+            FourWeekHours = 8,
+            FourWeekFee = 48,
+            OneHourFee = 6,
+            HoursCoefficient = 1,
+            Note = "note",
+            StartDate = Day(9, 1),
+            EndDate = Day(10, 1),
+            GroupOrderStudentId = 201
         });
         _context.GroupDayTimePlaces.Add(new GroupDayTimePlace
         {
-            GdtpId = 31, GroupId = 1, WeekDayId = 1, LessonStartTimeId = 4, HoursCount = 2, RoomId = 1,
-            StartDate = Day(9, 1), GroupOrderDayTimePlaceId = 301
+            GdtpId = 31,
+            GroupId = 1,
+            WeekDayId = 1,
+            LessonStartTimeId = 4,
+            HoursCount = 2,
+            RoomId = 1,
+            StartDate = Day(9, 1),
+            GroupOrderDayTimePlaceId = 301
         });
         _context.SaveChanges();
     }
@@ -213,7 +244,8 @@ public sealed class GroupOrdersRepositoryQueriesTests : IDisposable
     }
 
     //სახელები Id-ის რიგით
-    private static void AssertNames(IEnumerable<(int Id, string Name)> expected, IReadOnlyDictionary<int, string> actual)
+    private static void AssertNames(IEnumerable<(int Id, string Name)> expected,
+        IReadOnlyDictionary<int, string> actual)
     {
         Assert.Equal(expected, actual.OrderBy(x => x.Key).Select(x => (x.Key, x.Value)));
     }
@@ -252,12 +284,15 @@ public sealed class GroupOrdersRepositoryQueriesTests : IDisposable
         GroupOrdersRowsDataResponse rows = await _repository.GetRowsData(ListQuery());
 
         // Assert
-        Assert.Equal(new GroupOrderRowResponse(3, (int)EGroupOrderType.TransferStudents, "26.1", Day(9, 30),
-            Day(10, 1), false, 11, "2026-2027", 1, "601", 2, "602"), rows.Rows.Single(r => r.Id == 3));
-        Assert.Equal(new GroupOrderRowResponse(5, (int)EGroupOrderType.CreateGroup, "26.3", Day(11, 30),
-            Day(12, 1), true, 11, "2026-2027", null, "1002", null, null), rows.Rows.Single(r => r.Id == 5));
-        Assert.Equal(new GroupOrderRowResponse(1, (int)EGroupOrderType.Initial, null, null, Day(9, 1), false, 11,
-            "2026-2027", 1, "601", null, null), rows.Rows.Single(r => r.Id == 1));
+        Assert.Equal(
+            new GroupOrderRowResponse(3, (int)EGroupOrderType.TransferStudents, "26.1", Day(9, 30), Day(10, 1), false,
+                11, "2026-2027", 1, "601", 2, "602"), rows.Rows.Single(r => r.Id == 3));
+        Assert.Equal(
+            new GroupOrderRowResponse(5, (int)EGroupOrderType.CreateGroup, "26.3", Day(11, 30), Day(12, 1), true, 11,
+                "2026-2027", null, "1002", null, null), rows.Rows.Single(r => r.Id == 5));
+        Assert.Equal(
+            new GroupOrderRowResponse(1, (int)EGroupOrderType.Initial, null, null, Day(9, 1), false, 11, "2026-2027", 1,
+                "601", null, null), rows.Rows.Single(r => r.Id == 1));
     }
 
     [Fact]
@@ -296,8 +331,8 @@ public sealed class GroupOrdersRepositoryQueriesTests : IDisposable
     [Fact]
     public async Task GetRowsData_NumberAscending_ComparesTheNumbersAsNumbers()
     {
-        await AssertRows(ListQuery(sortFields: [new GroupOrderSortField(EGroupOrderSortField.Number, true)]), 1, 2,
-            6, 3, 4, 5, 8, 7);
+        await AssertRows(ListQuery(sortFields: [new GroupOrderSortField(EGroupOrderSortField.Number, true)]), 1, 2, 6,
+            3, 4, 5, 8, 7);
     }
 
     [Theory]

@@ -24,16 +24,17 @@ public sealed class GroupScheduleWeekDayChangeRuleTests
         return group;
     }
 
-    private static GroupDayTimePlace SavedRow(int gdtpId, int weekDayId) => new()
-    {
-        GdtpId = gdtpId,
-        GroupId = 42,
-        WeekDayId = weekDayId,
-        LessonStartTimeId = 17,
-        HoursCount = 1.5f,
-        RoomId = 2,
-        StartDate = StartDate
-    };
+    private static GroupDayTimePlace SavedRow(int gdtpId, int weekDayId) =>
+        new()
+        {
+            GdtpId = gdtpId,
+            GroupId = 42,
+            WeekDayId = weekDayId,
+            LessonStartTimeId = 17,
+            HoursCount = 1.5f,
+            RoomId = 2,
+            StartDate = StartDate
+        };
 
     private static bool ChangesStartedRowWeekDay(DateTime today, params GroupDayTimePlaceRequest[] rows) =>
         GroupScheduleWeekDayChangeRule.ChangesStartedRowWeekDay(SavedGroup(), ValidRequest(dayTimePlaces: [.. rows]),

@@ -33,8 +33,8 @@ public static class GroupCanHaveOrdersRule
             return GroupOrderErrors.GroupCannotHaveOrders;
         }
 
-        return order.OrderType == EGroupOrderType.TransferStudents &&
-               (order.TargetGroupId is not { } targetGroupId || !createdGroupIds.Contains(targetGroupId))
+        return order.OrderType == EGroupOrderType.TransferStudents && (order.TargetGroupId is not { } targetGroupId ||
+                                                                       !createdGroupIds.Contains(targetGroupId))
             ? GroupOrderErrors.TargetGroupCannotHaveOrders
             : null;
     }

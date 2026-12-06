@@ -17,8 +17,7 @@ public static class GroupOrderTariffDefaults
     public static GroupStudentTariff? StudentTariff(IEnumerable<StudentContractTariff> contractTariffs, int courseId,
         int groupSizeId)
     {
-        return contractTariffs.FirstOrDefault(t => t.CourseId == courseId && t.GroupSizeId == groupSizeId) is
-            { } detail
+        return contractTariffs.FirstOrDefault(t => t.CourseId == courseId && t.GroupSizeId == groupSizeId) is { } detail
             ? new GroupStudentTariff(detail.FourWeekHours, detail.FourWeekFee, detail.OneHourFee, 1f)
             : null;
     }
@@ -30,9 +29,8 @@ public static class GroupOrderTariffDefaults
     public static GroupStudentTariff TransferStudentTariff(IEnumerable<StudentContractTariff> contractTariffs,
         GroupFields target, GroupStudentRow sourceRow)
     {
-        return StudentTariff(contractTariffs, target.CourseId, target.GroupSizeId) ??
-               new GroupStudentTariff(sourceRow.FourWeekHours, sourceRow.FourWeekFee, sourceRow.OneHourFee,
-                   sourceRow.HoursCoefficient);
+        return StudentTariff(contractTariffs, target.CourseId, target.GroupSizeId) ?? new GroupStudentTariff(
+            sourceRow.FourWeekHours, sourceRow.FourWeekFee, sourceRow.OneHourFee, sourceRow.HoursCoefficient);
     }
 
     /// <summary>

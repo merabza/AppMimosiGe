@@ -24,8 +24,9 @@ public static class GroupOrdersRepositoryExtensions
         IReadOnlyDictionary<int, GroupState> states, GroupOrderNewLines newLines, int? newGroupId,
         CancellationToken cancellationToken)
     {
-        Dictionary<int, Group> groups = (await repository.GetGroupsForChange(
-            [.. states.Keys.Where(id => id != newGroupId)], cancellationToken)).ToDictionary(g => g.GrpId);
+        Dictionary<int, Group> groups =
+            (await repository.GetGroupsForChange([.. states.Keys.Where(id => id != newGroupId)], cancellationToken))
+            .ToDictionary(g => g.GrpId);
         //ჩაწერამდელი მოსწავლეებიც: მოხსნილი სტრიქონის კონტრაქტის დარიცხვაც იცვლება
         List<int> studentContractIds =
             [.. groups.Values.SelectMany(g => g.GroupsByStudents).Select(s => s.StudentContractId)];
@@ -58,8 +59,7 @@ public static class GroupOrdersRepositoryExtensions
     ///     (academicYearStartDate); მთვლელი ბრძანებასთან ერთად ინახება
     /// </summary>
     public static async Task Issue(this IGroupOrdersRepository repository, GroupOrder order,
-        DateTime academicYearStartDate, DateTime now, GroupOrdersSettings settings,
-        CancellationToken cancellationToken)
+        DateTime academicYearStartDate, DateTime now, GroupOrdersSettings settings, CancellationToken cancellationToken)
     {
         OrderNumber number = await repository.NextNumber(OrderNumber.YearOf(academicYearStartDate), cancellationToken);
         order.NumberYear = number.NumberYear;
@@ -97,8 +97,8 @@ public static class GroupOrdersRepositoryExtensions
     ///     მოსწავლეების შემდეგი გადახდის თარიღი თავიდან ითვლება. ბაზაში არაფერი იწერება: წაშლას handler-ის SaveChanges
     ///     ჩაწერს
     /// </summary>
-    public static async Task<Result> DeleteGroup(this IGroupOrdersRepository repository, int groupId,
-        int? keptOrderId, CancellationToken cancellationToken)
+    public static async Task<Result> DeleteGroup(this IGroupOrdersRepository repository, int groupId, int? keptOrderId,
+        CancellationToken cancellationToken)
     {
         if (await repository.HasSalary(groupId, cancellationToken))
         {

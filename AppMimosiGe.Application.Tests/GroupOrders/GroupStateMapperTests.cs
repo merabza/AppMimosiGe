@@ -5,6 +5,7 @@ using AppMimosiGe.Application.GroupOrders.Models;
 using AppMimosiGe.Application.Groups.Models;
 using AppMimosiGe.Application.LessonGenerator.Models;
 using AppMimosiGeShared.Contracts.V1.Requests;
+using MimosiGeCore.Domain.Models;
 using Xunit;
 using static AppMimosiGe.Application.Tests.GroupOrders.GroupOrdersTestData;
 
@@ -25,18 +26,21 @@ public sealed class GroupStateMapperTests
     [Fact]
     public void ToState_HasTheFieldsAndTheRowsByStartWithTheirIds()
     {
-        MimosiGeCore.Domain.Models.Group group = GroupOrdersModeTestData.StoredGroup(4, "605", voidDate: Day(12, 31));
-        group.GroupsByStudents.Add(new MimosiGeCore.Domain.Models.GroupByStudent
+        Group group = GroupOrdersModeTestData.StoredGroup(4, "605", voidDate: Day(12, 31));
+        group.GroupsByStudents.Add(new GroupByStudent
         {
-            GbsId = 40, GroupId = 4, StudentContractId = 50, StartDate = Day(8, 31), EndDate = Day(9, 30)
+            GbsId = 40,
+            GroupId = 4,
+            StudentContractId = 50,
+            StartDate = Day(8, 31),
+            EndDate = Day(9, 30)
         });
 
         GroupState state = GroupStateMapper.ToState(group);
 
         Assert.Equal((new GroupFields(11, "605", 6, 2, 10), (DateTime?)Day(12, 31)), (state.Fields, state.VoidDate));
         Assert.Equal([new GroupTeacherRow(41, 5, 8, Day(9, 1), null)], state.Teachers);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupStudentRow(40, 50, 8f, 48m, 6m, 1f, null, Day(8, 31), Day(9, 30)),
             new GroupStudentRow(42, 24, 8f, 48m, 6m, 1f, "შენიშვნა", Day(9, 1), null),
             new GroupStudentRow(43, 44, 8f, 48m, 6m, 1f, null, Day(9, 1), Day(9, 15))
@@ -47,11 +51,11 @@ public sealed class GroupStateMapperTests
     [Fact]
     public void ToGroupRequest_HasTheFieldsAndEveryRow()
     {
-        GroupRequest request = GroupStateMapper.ToGroupRequest(Group());
+        var request = GroupStateMapper.ToGroupRequest(Group());
 
         Assert.Equal((11, "601", 6, 2, 10, Day(12, 15)),
-            (request.AcademicYearId, request.GroupCode, request.CourseId, request.GroupSizeId,
-                request.StudentStatusId, request.VoidDate!.Value));
+            (request.AcademicYearId, request.GroupCode, request.CourseId, request.GroupSizeId, request.StudentStatusId,
+                request.VoidDate!.Value));
         GroupTeacherRequest teacher = Assert.Single(request.Teachers);
         Assert.Equal((5, 8, Day(9, 1), Day(11, 1)),
             (teacher.TeacherContractId, teacher.SalarySchemaId!.Value, teacher.StartDate, teacher.EndDate!.Value));
@@ -102,8 +106,7 @@ public sealed class GroupStateMapperTests
         Assert.Same(current.Lessons, input.Lessons);
         Assert.Equal(Day(12, 15), input.VoidDate);
         Assert.Equal(new GeneratorTeacherRow(5, 8, Day(9, 1), Day(11, 1)), Assert.Single(input.Teachers));
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GeneratorStudentRow(200, 20, 1f, 8f, Day(9, 1), null),
             new GeneratorStudentRow(0, 21, 1f, 8f, Day(10, 1), null)
         ], input.Students);

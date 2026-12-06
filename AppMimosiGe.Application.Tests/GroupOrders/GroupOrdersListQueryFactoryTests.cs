@@ -77,8 +77,7 @@ public sealed class GroupOrdersListQueryFactoryTests
     [InlineData("10", EGroupOrderType.ChangeWeeklyHours)]
     public void Create_OrderType_AcceptsEveryTypeNumber(string value, EGroupOrderType orderType)
     {
-        Result<GroupOrdersListQuery> result =
-            GroupOrdersListQueryFactory.Create(Request([Filter("orderType", value)]));
+        Result<GroupOrdersListQuery> result = GroupOrdersListQueryFactory.Create(Request([Filter("orderType", value)]));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(orderType, result.Value.OrderType);
@@ -89,8 +88,7 @@ public sealed class GroupOrdersListQueryFactoryTests
     [InlineData("True", true)]
     public void Create_IsPaused_ParsesTheFlag(string value, bool isPaused)
     {
-        Result<GroupOrdersListQuery> result =
-            GroupOrdersListQueryFactory.Create(Request([Filter("isPaused", value)]));
+        Result<GroupOrdersListQuery> result = GroupOrdersListQueryFactory.Create(Request([Filter("isPaused", value)]));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(isPaused, result.Value.IsPaused);

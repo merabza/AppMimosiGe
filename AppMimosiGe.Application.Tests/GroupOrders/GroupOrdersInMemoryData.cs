@@ -17,8 +17,7 @@ internal static class GroupOrdersInMemoryData
 {
     public static DbContextOptions<MimosiGeDbContext> NewDatabase()
     {
-        return new DbContextOptionsBuilder<MimosiGeDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
+        return new DbContextOptionsBuilder<MimosiGeDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
     }
 
     //carcass-ის SaveChangesAsync-ს domain events dispatcher სჭირდება, ამიტომ კონტექსტი სინქრონულად ინახება
@@ -55,8 +54,8 @@ internal static class GroupOrdersInMemoryData
         context.TeacherContracts.AddRange(
             new TeacherContract { Id = 5, ContractNumber = "T5", TeacherHumanId = 1, SalarySchemaByHoursId = 8 },
             new TeacherContract { Id = 6, ContractNumber = "T6", TeacherHumanId = 2, SalarySchemaByHoursId = 8 });
-        foreach (int studentContractId in groups.SelectMany(g => g.GroupsByStudents)
-                     .Select(s => s.StudentContractId).Distinct())
+        foreach (int studentContractId in groups.SelectMany(g => g.GroupsByStudents).Select(s => s.StudentContractId)
+                     .Distinct())
         {
             context.Humans.Add(Human(studentContractId));
             context.StudentContracts.Add(new StudentContract

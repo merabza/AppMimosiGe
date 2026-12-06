@@ -54,7 +54,8 @@ public sealed class GroupActivityTests
         GroupState state = WithRow(kind, Day(10, 15), Day(10, 20));
 
         Assert.Equal([false, true, true, false],
-            new[] { Day(10, 14), Day(10, 15), Day(10, 19), Day(10, 20) }.Select(d => GroupActivity.IsActiveOn(state, d)));
+            new[] { Day(10, 14), Day(10, 15), Day(10, 19), Day(10, 20) }.Select(d =>
+                GroupActivity.IsActiveOn(state, d)));
     }
 
     //D200: მასწავლებლის, მოსწავლის ან განრიგის გარეშე ჯგუფი უმოქმედოა
@@ -136,13 +137,11 @@ public sealed class GroupActivityTests
     [Fact]
     public void ActivePeriods_FollowingAndOverlappingRows_OnePeriod()
     {
-        GroupState state = State(
-            students:
-            [
-                StudentRow(Day(9, 1), Day(10, 1)), StudentRow(Day(10, 1), Day(11, 1), 4),
-                StudentRow(Day(10, 20), Day(12, 1), 5)
-            ],
-            dayTimePlaces: [DayTimePlaceRow(Day(9, 1), Day(9, 20)), DayTimePlaceRow(Day(9, 20), lineId: 6)]);
+        GroupState state = State(students:
+        [
+            StudentRow(Day(9, 1), Day(10, 1)), StudentRow(Day(10, 1), Day(11, 1), 4),
+            StudentRow(Day(10, 20), Day(12, 1), 5)
+        ], dayTimePlaces: [DayTimePlaceRow(Day(9, 1), Day(9, 20)), DayTimePlaceRow(Day(9, 20), lineId: 6)]);
 
         Assert.Equal([new GroupActivePeriod(Day(9, 1), Day(12, 1))], GroupActivity.ActivePeriods(state));
     }

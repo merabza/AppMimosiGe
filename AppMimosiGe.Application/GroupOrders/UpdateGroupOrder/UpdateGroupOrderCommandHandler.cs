@@ -59,8 +59,7 @@ public sealed class UpdateGroupOrderCommandHandler(
         }
 
         GroupOrderData before = GroupOrderEntityMapper.ToData(order);
-        GroupOrderData after =
-            await _steps.ToData(request, order.Id, GroupId(request, before), cancellationToken);
+        GroupOrderData after = await _steps.ToData(request, order.Id, GroupId(request, before), cancellationToken);
         if (await _steps.CheckDate(before, after, cancellationToken) is { } dateError)
         {
             return dateError;

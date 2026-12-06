@@ -52,11 +52,9 @@ public sealed class GroupOrdersModeHandlersTests
         _repository.Setup(r => r.GetModeForChange(It.IsAny<CancellationToken>())).ReturnsAsync(() => _mode);
         _repository.Setup(r => r.GetAllGroupsForChange(It.IsAny<CancellationToken>())).ReturnsAsync(() => _groups);
         _repository.Setup(r => r.AddOrder(It.IsAny<GroupOrder>())).Callback((GroupOrder o) => _addedOrders.Add(o));
-        _repository.Setup(r => r.AddMode(It.IsAny<GroupOrdersMode>()))
-            .Callback((GroupOrdersMode m) => _addedMode = m);
+        _repository.Setup(r => r.AddMode(It.IsAny<GroupOrdersMode>())).Callback((GroupOrdersMode m) => _addedMode = m);
         _repository.Setup(r => r.GetAllOrdersForChange(It.IsAny<CancellationToken>())).ReturnsAsync(() => _orders);
-        _repository.Setup(r => r.GetLinkedRowsForChange(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => _linkedRows);
+        _repository.Setup(r => r.GetLinkedRowsForChange(It.IsAny<CancellationToken>())).ReturnsAsync(() => _linkedRows);
         _repository.Setup(r => r.RemoveOrder(It.IsAny<GroupOrder>())).Callback((GroupOrder o) =>
         {
             _steps.Add("remove");
@@ -67,12 +65,11 @@ public sealed class GroupOrdersModeHandlersTests
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => _steps.Add("save"))
             .Returns(Task.CompletedTask);
 
-        _groupsRepository.Setup(r =>
-                r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+        _groupsRepository
+            .Setup(r => r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
                 ids.ToDictionary(id => id, id => $"მოსწავლე {id}"));
-        _groupsRepository.Setup(r => r.GetTeacherContracts(It.IsAny<CancellationToken>())).ReturnsAsync(
-        [
+        _groupsRepository.Setup(r => r.GetTeacherContracts(It.IsAny<CancellationToken>())).ReturnsAsync([
             new GroupTeacherContractLookupResponse(5, "მასწავლებელი 5", 8),
             new GroupTeacherContractLookupResponse(6, "მასწავლებელი 6", 8)
         ]);
@@ -148,8 +145,7 @@ public sealed class GroupOrdersModeHandlersTests
         SwitchToGroupOrdersResponse response = result.Value;
         Assert.Equal((true, false, Day(11, 24)), (response.DryRun, response.Switched, response.TransitionDate));
         Assert.Empty(response.Violations);
-        Assert.Equal(
-        [
+        Assert.Equal([
             new GroupOrdersSwitchGroupResponse(4, "605", Day(9, 1)),
             new GroupOrdersSwitchGroupResponse(5, "606", null)
         ], response.Groups);
@@ -171,8 +167,7 @@ public sealed class GroupOrdersModeHandlersTests
 
         SwitchToGroupOrdersResponse response = result.Value;
         Assert.Equal((false, false), (response.DryRun, response.Switched));
-        Assert.Equal(
-        [
+        Assert.Equal([
             (4, nameof(GroupErrors.TeacherTimesOverlap), (DateTime?)Day(9, 1), "მასწავლებელი 5"),
             (4, nameof(GroupOrderErrors.StudentHoursDoNotMatchSchedule), Day(11, 24), "მოსწავლე 24"),
             (6, nameof(GroupErrors.TeacherTimesOverlap), Day(9, 1), "მასწავლებელი 5")
@@ -224,8 +219,7 @@ public sealed class GroupOrdersModeHandlersTests
             (order.OrderType, order.GroupId, order.OrderDate, order.CreatedByUserName, order.CreatedAt));
         Assert.All(active.GroupsByStudents, s => Assert.Contains(s.GroupOrderStudent!, order.GroupOrderStudents));
         Assert.Same(order.GroupOrderTeachers.Single(), active.GroupsByTeachers.Single().GroupOrderTeacher);
-        Assert.Same(order.GroupOrderDayTimePlaces.Single(),
-            active.GroupDayTimePlaces.Single().GroupOrderDayTimePlace);
+        Assert.Same(order.GroupOrderDayTimePlaces.Single(), active.GroupDayTimePlaces.Single().GroupOrderDayTimePlace);
         Assert.All(inactive.GroupsByStudents, s => Assert.Null(s.GroupOrderStudent));
         Assert.Equal((GroupOrdersMode.SingleRowId, true, (DateTime?)Day(11, 24), "admin", (DateTime?)Now),
             (_addedMode!.Id, _addedMode.IsOrdersMode, _addedMode.TransitionDate, _addedMode.SwitchedByUserName,
@@ -371,8 +365,8 @@ public sealed class GroupOrdersModeHandlersTests
 
     private Task<Result<GroupOrdersExportFile>> ExportFile(string fileName)
     {
-        return new GetGroupOrdersExportFileQueryHandler(_exportFiles.Object, _settings)
-            .Handle(new GetGroupOrdersExportFileQuery(fileName), CancellationToken.None);
+        return new GetGroupOrdersExportFileQueryHandler(_exportFiles.Object, _settings).Handle(
+            new GetGroupOrdersExportFileQuery(fileName), CancellationToken.None);
     }
 
     [Fact]

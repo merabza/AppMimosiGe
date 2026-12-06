@@ -141,8 +141,7 @@ public sealed class CloseAcademicYearGroupsByOrdersTests : IDisposable
         using MimosiGeDbContext context = NewContext();
         return
         [
-            .. context.GroupOrders.Where(o => o.OrderType == EGroupOrderType.CloseGroup).OrderBy(o => o.Id)
-                .ToList()
+            .. context.GroupOrders.Where(o => o.OrderType == EGroupOrderType.CloseGroup).OrderBy(o => o.Id).ToList()
         ];
     }
 
@@ -192,16 +191,17 @@ public sealed class CloseAcademicYearGroupsByOrdersTests : IDisposable
         Result<CloseAcademicYearGroupsResponse> result = await CloseGroups(false);
 
         Assert.Equal([1, 2], result.Value.Groups.Select(g => g.GrpId));
-        Assert.Equal([(1, (DateTime?)CloseDate), (2, CloseDate), (3, null)], StoredVoidDates());
+        Assert.Equal([(1, CloseDate), (2, CloseDate), (3, null)], StoredVoidDates());
         List<GroupOrder> orders = StoredCloseOrders();
-        Assert.Equal(
-        [
-            ((int?)1, CloseDate, 11, (int?)26, (int?)1, (DateTime?)Day(11, 24), "admin"),
-            (2, CloseDate, 11, 26, 2, Day(11, 24), "admin")
-        ], orders.Select(o => (o.GroupId, o.OrderDate, o.AcademicYearId, o.NumberYear, o.Number, o.IssueDate,
-            o.CreatedByUserName)));
-        Assert.All(orders, o => Assert.Equal(("ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია"),
-            (o.OrganizationName, o.SignerTitle, o.SignerName)));
+        Assert.Equal([
+                ((int?)1, CloseDate, 11, (int?)26, (int?)1, (DateTime?)Day(11, 24), "admin"),
+                (2, CloseDate, 11, 26, 2, Day(11, 24), "admin")
+            ],
+            orders.Select(o => (o.GroupId, o.OrderDate, o.AcademicYearId, o.NumberYear, o.Number, o.IssueDate,
+                o.CreatedByUserName)));
+        Assert.All(orders,
+            o => Assert.Equal(("ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია"),
+                (o.OrganizationName, o.SignerTitle, o.SignerName)));
         Assert.NotEmpty(StoredLessonDays(1));
         Assert.All(StoredLessonDays(1), day => Assert.True(day < CloseDate));
     }
@@ -218,8 +218,9 @@ public sealed class CloseAcademicYearGroupsByOrdersTests : IDisposable
         Result<CloseAcademicYearGroupsResponse> result = await CloseGroups(dryRun);
 
         Assert.Equal(nameof(GroupOrderErrors.GroupsCannotBeClosed), result.Error.Code);
-        Assert.Equal(GroupOrderErrors.GroupsCannotBeClosed(["606 — " + GroupOrderErrors.OrderNoLongerFits("26.1")
-            .Description]), result.Error);
+        Assert.Equal(
+            GroupOrderErrors.GroupsCannotBeClosed(["606 — " + GroupOrderErrors.OrderNoLongerFits("26.1").Description]),
+            result.Error);
         Assert.All(StoredVoidDates(), g => Assert.Null(g.VoidDate));
         Assert.Empty(StoredCloseOrders());
     }

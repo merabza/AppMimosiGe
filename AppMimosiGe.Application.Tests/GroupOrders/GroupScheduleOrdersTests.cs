@@ -18,12 +18,13 @@ public sealed class GroupScheduleOrdersTests
     private static readonly GroupOrderData Initial =
         InitialOrder(1, GroupId, InitialStudentLine(21, 20), InitialStudentLine(22, 30));
 
-    public static TheoryData<DateTime?, DateTime?, DateTime?> CurrentScheduleEnds => new()
-    {
-        { Day(12, 15), Day(12, 15), Day(12, 15) },
-        { Day(12, 15), Day(12, 31), Day(12, 31) },
-        { Day(12, 15), null, null }
-    };
+    public static TheoryData<DateTime?, DateTime?, DateTime?> CurrentScheduleEnds =>
+        new()
+        {
+            { Day(12, 15), Day(12, 15), Day(12, 15) },
+            { Day(12, 15), Day(12, 31), Day(12, 31) },
+            { Day(12, 15), null, null }
+        };
 
     //საწყისი ბრძანების ორშაბათის სტრიქონი
     private static GroupDayTimePlaceRow MondayRow(DateTime? endDate)
@@ -96,8 +97,7 @@ public sealed class GroupScheduleOrdersTests
     {
         GroupState state = Fold(Initial, ChangeSchedule(2, 10, 1, Line(51, 2, 1f), Line(52, 4, 1f)));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             MondayRow(Day(10, 1)), new GroupDayTimePlaceRow(51, 2, 4, 1f, 1, Day(10, 1), null),
             new GroupDayTimePlaceRow(52, 4, 4, 1f, 1, Day(10, 1), null)
         ], state.DayTimePlaces);
@@ -185,7 +185,7 @@ public sealed class GroupScheduleOrdersTests
     {
         Assert.Equal(new GroupOrderNotFitting(3, GroupOrderErrors.RowStartsOnOrderDate),
             NotFitting(Initial, ChangeSchedule(2, 10, 1, Line(51, 4, 2f)),
-                ChangeSchedule(3, 10, 1, Line(52, 4, 2f, roomId: 2))));
+                ChangeSchedule(3, 10, 1, Line(52, 4, 2f, 2))));
     }
 
     //D208: ახალი განრიგი ძველის დასრულებას იღებს: საერთოს, სხვადასხვაზე უგვიანესს, ღიას, თუ ერთი მაინც ღიაა
@@ -223,8 +223,7 @@ public sealed class GroupScheduleOrdersTests
 
         GroupState state = Fold(initial, ChangeSchedule(2, 10, 5, Line(51, 1, 2f, 2)));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             MondayRow(Day(10, 5)), new GroupDayTimePlaceRow(423, 5, 4, 1f, 1, Day(9, 1), Day(10, 1)),
             new GroupDayTimePlaceRow(424, 3, 4, 2f, 1, Day(12, 15), null),
             new GroupDayTimePlaceRow(51, 1, 4, 2f, 2, Day(10, 5), Day(12, 15))
@@ -240,13 +239,11 @@ public sealed class GroupScheduleOrdersTests
             ChangeWeeklyHours(2, 10, 5, [Line(51, 1, 1.5f), Line(52, 4, 1.5f)], HoursLine(61, 20, 72m, 6m),
                 HoursLine(62, 30, 84m, 7m, "ახალი ფასი")));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             MondayRow(Day(10, 5)), new GroupDayTimePlaceRow(51, 1, 4, 1.5f, 1, Day(10, 5), null),
             new GroupDayTimePlaceRow(52, 4, 4, 1.5f, 1, Day(10, 5), null)
         ], state.DayTimePlaces);
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(10, 5)), StudentLineRow(22, 30, Day(9, 1), Day(10, 5)),
             new GroupStudentRow(61, 20, 12f, 72m, 6m, 1f, null, Day(10, 5), null),
             new GroupStudentRow(62, 30, 12f, 84m, 7m, 1f, "ახალი ფასი", Day(10, 5), null)
@@ -272,8 +269,7 @@ public sealed class GroupScheduleOrdersTests
 
         GroupState state = Fold(initial, ChangeWeeklyHours(2, 10, 5, [Line(51, 1, 3f)], HoursLine(61, 20, 72m, 6m)));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), Day(10, 5)),
             new GroupStudentRow(61, 20, 12f, 72m, 6m, 1f, null, Day(10, 5), Day(12, 15))
         ], state.Students);
@@ -288,8 +284,7 @@ public sealed class GroupScheduleOrdersTests
             ChangeWeeklyHours(2, 10, 5, [Line(51, 1, 1f), Line(52, 4, 1f)], HoursLine(61, 20, 48m, 6m, "შენიშვნა"),
                 HoursLine(62, 30, 56m, 7m)));
 
-        Assert.Equal(
-        [
+        Assert.Equal([
             StudentLineRow(21, 20, Day(9, 1), null, note: "შენიშვნა"), StudentLineRow(22, 30, Day(9, 1), Day(10, 5)),
             StudentLineRow(62, 30, Day(10, 5), null, 7m)
         ], state.Students);

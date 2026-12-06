@@ -27,9 +27,8 @@ public static class GroupOrdersModeEndpoints
     {
         debugLogger?.Information("{MethodName} Started", nameof(UseGroupOrdersModeEndpoints));
 
-        RouteGroupBuilder group = endpoints
-            .MapGroup(Routes.ApiBase + Routes.GroupOrdersModeRoute.GroupOrdersModeBase).RequireAuthorization()
-            .AddEndpointFilter<UserMustHaveGroupOrdersModeRightsFilter>();
+        RouteGroupBuilder group = endpoints.MapGroup(Routes.ApiBase + Routes.GroupOrdersModeRoute.GroupOrdersModeBase)
+            .RequireAuthorization().AddEndpointFilter<UserMustHaveGroupOrdersModeRightsFilter>();
 
         group.MapPost(Routes.GroupOrdersModeRoute.SwitchToGroupOrders, SwitchToGroupOrders);
         group.MapPost(Routes.GroupOrdersModeRoute.SwitchToGroupEditing, SwitchToGroupEditing);
@@ -57,9 +56,8 @@ public static class GroupOrdersModeEndpoints
     {
         Result<SwitchToGroupEditingResponse> result =
             await handler.Handle(new SwitchToGroupEditingCommand(), cancellationToken);
-        return result
-            .Match<SwitchToGroupEditingResponse, Results<Ok<SwitchToGroupEditingResponse>, ProblemHttpResult>>(
-                success => TypedResults.Ok(success), failure => (ProblemHttpResult)CustomResults.Problem(failure));
+        return result.Match<SwitchToGroupEditingResponse, Results<Ok<SwitchToGroupEditingResponse>, ProblemHttpResult>>(
+            success => TypedResults.Ok(success), failure => (ProblemHttpResult)CustomResults.Problem(failure));
     }
 
     // GET api/v1/grouporders/mode/files/{fileName}

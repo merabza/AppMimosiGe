@@ -33,8 +33,8 @@ public sealed class GroupOrdersModeEndpointsTests
 {
     private const string FileName = "GroupOrders_20261124163000.json";
 
-    private static readonly SwitchToGroupOrdersResponse Switched =
-        new(false, true, new DateTime(2026, 11, 24, 0, 0, 0, DateTimeKind.Unspecified), [], []);
+    private static readonly SwitchToGroupOrdersResponse Switched = new(false, true,
+        new DateTime(2026, 11, 24, 0, 0, 0, DateTimeKind.Unspecified), [], []);
 
     private static Mock<ICommandHandler<TCommand, TResponse>> CommandHandler<TCommand, TResponse>(
         Result<TResponse> result) where TCommand : ICommand<TResponse>
@@ -138,7 +138,7 @@ public sealed class GroupOrdersModeEndpointsTests
             await GroupOrdersModeEndpoints.ExportFile(FileName, handler.Object);
 
         // Assert
-        FileContentHttpResult file = Assert.IsType<FileContentHttpResult>(result.Result);
+        var file = Assert.IsType<FileContentHttpResult>(result.Result);
         Assert.Equal((FileName, "application/json"), (file.FileDownloadName, file.ContentType));
         Assert.Equal(content, file.FileContents.ToArray());
         handler.Verify(h => h.Handle(new GetGroupOrdersExportFileQuery(FileName), It.IsAny<CancellationToken>()));
@@ -205,10 +205,12 @@ public sealed class GroupOrdersModeEndpointsTests
         app.UseAppMimosiGeApi(logger.Object);
 
         // Assert
-        logger.Verify(l => l.Information("{MethodName} Started",
-            nameof(GroupOrdersModeEndpoints.UseGroupOrdersModeEndpoints)), Times.Once);
-        logger.Verify(l => l.Information("{MethodName} Finished",
-            nameof(GroupOrdersModeEndpoints.UseGroupOrdersModeEndpoints)), Times.Once);
+        logger.Verify(
+            l => l.Information("{MethodName} Started", nameof(GroupOrdersModeEndpoints.UseGroupOrdersModeEndpoints)),
+            Times.Once);
+        logger.Verify(
+            l => l.Information("{MethodName} Finished", nameof(GroupOrdersModeEndpoints.UseGroupOrdersModeEndpoints)),
+            Times.Once);
     }
 
     //აპი ვიზარდების endpoint-ებით; Admin-ის მენიუს უფლება hasRight-ია

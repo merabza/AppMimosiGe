@@ -88,8 +88,10 @@ public sealed class GroupMapperTests
         // Arrange
         GroupRequest request = ValidRequest(" 1011 ", new DateTime(2026, 12, 20, 13, 45, 0, DateTimeKind.Unspecified),
             [Teacher(100, endDate: OtherDate.AddHours(10)), Teacher(teacherContractId: 6, startDate: OtherDate)],
-            [Student(200, endDate: NovemberFirst.AddHours(10)), Student(studentContractId: 21, startDate: NovemberFirst)],
-            [DayTimePlace(300, 1, 17, 2f, endDate: OtherDate), DayTimePlace(0, 3, 18)]);
+            [
+                Student(200, endDate: NovemberFirst.AddHours(10)),
+                Student(studentContractId: 21, startDate: NovemberFirst)
+            ], [DayTimePlace(300, 1, 17, 2f, endDate: OtherDate), DayTimePlace(0, 3, 18)]);
 
         // Act
         GroupSchedule schedule = GroupMapper.ToTeacherSchedule(42, request, LessonStartTimes);
@@ -121,8 +123,10 @@ public sealed class GroupMapperTests
     {
         // Arrange
         GroupRequest request = ValidRequest(" 1011 ", new DateTime(2026, 12, 20, 13, 45, 0, DateTimeKind.Unspecified),
-            [Teacher(100, endDate: NovemberFirst.AddHours(10)), Teacher(teacherContractId: 6, startDate: NovemberFirst)],
-            [Student(200, endDate: OtherDate.AddHours(10)), Student(studentContractId: 21, startDate: OtherDate)],
+            [
+                Teacher(100, endDate: NovemberFirst.AddHours(10)),
+                Teacher(teacherContractId: 6, startDate: NovemberFirst)
+            ], [Student(200, endDate: OtherDate.AddHours(10)), Student(studentContractId: 21, startDate: OtherDate)],
             [DayTimePlace(300, 1, 17, 2f, endDate: OtherDate), DayTimePlace(0, 3, 18)]);
 
         // Act

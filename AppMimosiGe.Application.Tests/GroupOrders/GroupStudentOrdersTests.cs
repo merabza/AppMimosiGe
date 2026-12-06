@@ -43,12 +43,13 @@ public sealed class GroupStudentOrdersTests
     [Fact]
     public void AddStudents_StartsTheRowsOnTheOrderDate()
     {
-        Assert.Equal(
-        [
-            StudentLineRow(21, 20, Day(9, 1), null), StudentLineRow(22, 30, Day(9, 1), null),
-            StudentLineRow(41, 40, Day(10, 1), null, 7m, "ახალი"), StudentLineRow(42, 50, Day(10, 1), null)
-        ], FoldStudents(Initial,
-            Students(2, EGroupOrderType.AddStudents, 10, 1, StudentLine(41, 40, 7m, "ახალი"), StudentLine(42, 50))));
+        Assert.Equal([
+                StudentLineRow(21, 20, Day(9, 1), null), StudentLineRow(22, 30, Day(9, 1), null),
+                StudentLineRow(41, 40, Day(10, 1), null, 7m, "ახალი"), StudentLineRow(42, 50, Day(10, 1), null)
+            ],
+            FoldStudents(Initial,
+                Students(2, EGroupOrderType.AddStudents, 10, 1, StudentLine(41, 40, 7m, "ახალი"),
+                    StudentLine(42, 50))));
     }
 
     //D190: მოსწავლე a-ზე ჯგუფში უკვე არ უნდა იყოს
@@ -129,13 +130,13 @@ public sealed class GroupStudentOrdersTests
     {
         GroupOrderStudentLine longer = new(62, 30, 12f, 72m, 6m, 1.5f, "1.5 საათი");
 
-        Assert.Equal(
-        [
-            StudentLineRow(21, 20, Day(9, 1), Day(10, 1)), StudentLineRow(22, 30, Day(9, 1), Day(10, 1)),
-            StudentLineRow(61, 20, Day(10, 1), null, 7m),
-            new GroupStudentRow(62, 30, 12f, 72m, 6m, 1.5f, "1.5 საათი", Day(10, 1), null)
-        ], FoldStudents(Initial,
-            Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, StudentLine(61, 20, 7m), longer)));
+        Assert.Equal([
+                StudentLineRow(21, 20, Day(9, 1), Day(10, 1)), StudentLineRow(22, 30, Day(9, 1), Day(10, 1)),
+                StudentLineRow(61, 20, Day(10, 1), null, 7m),
+                new GroupStudentRow(62, 30, 12f, 72m, 6m, 1.5f, "1.5 საათი", Day(10, 1), null)
+            ],
+            FoldStudents(Initial,
+                Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, StudentLine(61, 20, 7m), longer)));
     }
 
     //D189: ახალი სტრიქონი 0-ის სტრიქონის დასრულებას იღებს
@@ -153,11 +154,11 @@ public sealed class GroupStudentOrdersTests
     [Fact]
     public void ChangeStudentFees_OnlyTheNote_WritesItInPlace()
     {
-        Assert.Equal(
-        [
-            StudentLineRow(21, 20, Day(9, 1), null, note: "ახალი შენიშვნა"), StudentLineRow(22, 30, Day(9, 1), null)
-        ], FoldStudents(Initial,
-            Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, StudentLine(61, 20, note: "ახალი შენიშვნა"))));
+        Assert.Equal([
+                StudentLineRow(21, 20, Day(9, 1), null, note: "ახალი შენიშვნა"), StudentLineRow(22, 30, Day(9, 1), null)
+            ],
+            FoldStudents(Initial,
+                Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, StudentLine(61, 20, note: "ახალი შენიშვნა"))));
     }
 
     //D206 მხოლოდ სტრიქონის დასრულებას ეხება: შენიშვნა იმავე დღეს დამატებულ მოსწავლესაც ადგილზე ეცვლება
@@ -193,8 +194,7 @@ public sealed class GroupStudentOrdersTests
 
         Assert.Equal(
             new GroupStudentRow(61, 20, fourWeekHours, fourWeekFee, oneHourFee, hoursCoefficient, null, Day(10, 1),
-                null),
-            FoldStudents(Initial, Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, line))[2]);
+                null), FoldStudents(Initial, Students(2, EGroupOrderType.ChangeStudentFees, 10, 1, line))[2]);
     }
 
     //D187: ხაზზე შენახული საათები არ ითვლება: ფორმულა 8 საათს იძლევა, ტარიფი არ იცვლება და შენიშვნა ადგილზე იწერება

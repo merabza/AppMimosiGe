@@ -37,13 +37,13 @@ public sealed class GroupOrdersEndpointsTests
 {
     private static readonly DateTime OrderDate = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
-    private static readonly GroupOrderResponse Order = new(5, 3, "26.5", OrderDate.AddDays(-1), OrderDate, false, 11,
-        1, null, null, null, null, null, null, "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager",
+    private static readonly GroupOrderResponse Order = new(5, 3, "26.5", OrderDate.AddDays(-1), OrderDate, false, 11, 1,
+        null, null, null, null, null, null, "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "manager",
         OrderDate.AddDays(-1), null, null, [], [], []);
 
     private static readonly GroupOrderPrintResponse Print = new(5, 7, "26.5", OrderDate.AddDays(-1), OrderDate,
-        "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "601", null, "2026-2027", "მათემატიკა", "4-ოთხი",
-        "მეათე", null, null, [], [], []);
+        "ცოდნის სახლი მიმოსი", "დირექტორი", "ნატალია ჭყონია", "601", null, "2026-2027", "მათემატიკა", "4-ოთხი", "მეათე",
+        null, null, [], [], []);
 
     private static Mock<IQueryHandler<TQuery, TResponse>> QueryHandler<TQuery, TResponse>(Result<TResponse> result)
         where TQuery : IQuery<TResponse>
@@ -128,8 +128,7 @@ public sealed class GroupOrdersEndpointsTests
 
         // Act
         Results<Ok<GroupOrderFormLookupsResponse>, ProblemHttpResult> result =
-            await GroupOrdersEndpoints.GetFormLookups(null, OrderDate, 1, null, null, null, null, 3,
-                handler.Object);
+            await GroupOrdersEndpoints.GetFormLookups(null, OrderDate, 1, null, null, null, null, 3, handler.Object);
 
         // Assert
         AssertProblem(result.Result, StatusCodes.Status409Conflict);
@@ -191,7 +190,8 @@ public sealed class GroupOrdersEndpointsTests
             QueryHandler<GetGroupOrderQuery, GroupOrderResponse>(Order);
 
         // Act
-        Results<Ok<GroupOrderResponse>, ProblemHttpResult> result = await GroupOrdersEndpoints.GetOne(5, handler.Object);
+        Results<Ok<GroupOrderResponse>, ProblemHttpResult>
+            result = await GroupOrdersEndpoints.GetOne(5, handler.Object);
 
         // Assert
         Assert.Same(Order, Assert.IsType<Ok<GroupOrderResponse>>(result.Result).Value);
@@ -207,7 +207,8 @@ public sealed class GroupOrdersEndpointsTests
                 Result.Failure<GroupOrderResponse>(GroupOrderErrors.GroupOrderNotFound));
 
         // Act
-        Results<Ok<GroupOrderResponse>, ProblemHttpResult> result = await GroupOrdersEndpoints.GetOne(5, handler.Object);
+        Results<Ok<GroupOrderResponse>, ProblemHttpResult>
+            result = await GroupOrdersEndpoints.GetOne(5, handler.Object);
 
         // Assert
         AssertProblem(result.Result, StatusCodes.Status404NotFound);
@@ -346,8 +347,7 @@ public sealed class GroupOrdersEndpointsTests
     [Theory]
     [InlineData(false, StatusCodes.Status403Forbidden, 0)]
     [InlineData(true, StatusCodes.Status200OK, 1)]
-    public async Task GetPrint_RunsOnlyWithTheGroupOrdersMenuRight(bool hasRight, int statusCode,
-        int handledTimes)
+    public async Task GetPrint_RunsOnlyWithTheGroupOrdersMenuRight(bool hasRight, int statusCode, int handledTimes)
     {
         // Arrange
         Mock<IQueryHandler<GetGroupOrderPrintQuery, GroupOrderPrintResponse>> handler =
@@ -435,11 +435,9 @@ public sealed class GroupOrdersEndpointsTests
         app.UseGroupOrdersEndpoints(logger.Object);
 
         // Assert
-        logger.Verify(
-            l => l.Information("{MethodName} Started", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
+        logger.Verify(l => l.Information("{MethodName} Started", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
             Times.Once);
-        logger.Verify(
-            l => l.Information("{MethodName} Finished", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
+        logger.Verify(l => l.Information("{MethodName} Finished", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
             Times.Once);
     }
 
@@ -455,8 +453,7 @@ public sealed class GroupOrdersEndpointsTests
         app.UseAppMimosiGeApi(logger.Object);
 
         // Assert
-        logger.Verify(
-            l => l.Information("{MethodName} Started", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
+        logger.Verify(l => l.Information("{MethodName} Started", nameof(GroupOrdersEndpoints.UseGroupOrdersEndpoints)),
             Times.Once);
     }
 
