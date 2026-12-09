@@ -10,15 +10,15 @@
         <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
         <PackageVersion Include="Figgle.Fonts" Version="0.6.6" />
         <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
-        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageVersion Include="MimosiGeCore.Application.Abstractions" Version="0.0.9832.26210" />
         <PackageVersion Include="MimosiGeCore.Domain" Version="0.0.9832.26210" />
         <PackageVersion Include="MimosiGeDbPart.Db" Version="1.0.9836.33585" />
         <PackageVersion Include="Moq" Version="4.21.0" />
-        <PackageVersion Include="Serilog" Version="4.4.0" />
-        <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
+        <PackageVersion Include="Serilog" Version="4.4.2" />
+        <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
         <PackageVersion Include="SystemTools.Application.Abstractions" Version="1.0.9832.25741" />
         <PackageVersion Include="SystemTools.Domain.Abstractions" Version="1.0.9832.25741" />
         <PackageVersion Include="WebSystemTools.CorsTools" Version="1.0.9832.26023" />
@@ -31,6 +31,6 @@
         <PackageVersion Include="WebSystemTools.WebApi.Abstractions" Version="1.0.9832.26023" />
         <PackageVersion Include="WebSystemTools.WindowsServiceTools" Version="1.0.9832.26023" />
         <PackageVersion Include="xunit" Version="2.9.3" />
-        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     </ItemGroup>
 </Project>
