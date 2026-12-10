@@ -33,6 +33,7 @@ public sealed class SalaryHandlersTests
 {
     private const int AdditionType = 3;
     private const int DeductionType = 4;
+    private const int OrderSalaryType = 8;
 
     private readonly Mock<ISalaryRepository> _repository = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
@@ -348,6 +349,40 @@ public sealed class SalaryHandlersTests
         VerifySaved(Times.Never());
     }
 
+    //D227: ბრძანებით დანიშნულ ხელფასს გამოთვლა ქმნის
+    [Fact]
+    public async Task UpdatePart_OrderPart_ReturnsConflict()
+    {
+        // Arrange
+        SalaryPart part = WithPart(OrderSalaryType);
+        part.SalaryOrderId = 7;
+
+        // Act
+        Result result = await new UpdateSalaryPartCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            new UpdateSalaryPartCommand(9, PartRequest()), CancellationToken.None);
+
+        // Assert
+        AssertError(result, SalaryErrors.PartIsFromOrder);
+        Assert.Equal(1m, part.SpAmount);
+        VerifySaved(Times.Never());
+    }
+
+    [Fact]
+    public async Task DeletePart_OrderPart_ReturnsConflict()
+    {
+        // Arrange
+        SalaryPart part = WithPart(OrderSalaryType);
+        part.SalaryOrderId = 7;
+
+        // Act
+        Result result = await new DeleteSalaryPartCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            new DeleteSalaryPartCommand(9), CancellationToken.None);
+
+        // Assert
+        AssertError(result, SalaryErrors.PartIsFromOrder);
+        _repository.Verify(r => r.RemovePart(It.IsAny<SalaryPart>()), Times.Never);
+    }
+
     [Fact]
     public async Task UpdatePart_ToTheCalculatedType_ReturnsConflict()
     {
@@ -453,7 +488,18 @@ public sealed class SalaryHandlersTests
             .Callback<SalaryLine>(l => header.SalaryLines.Remove(l));
         _repository.Setup(r => r.RemovePart(It.IsAny<SalaryPart>()))
             .Callback<SalaryPart>(p => header.SalaryParts.Remove(p));
+        _repository.Setup(r => r.RemoveHeaderOrder(It.IsAny<SalaryHeaderOrder>()))
+            .Callback<SalaryHeaderOrder>(l => header.SalaryHeaderOrders.Remove(l));
+        _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         return header;
+    }
+
+    private void WithOrders(params SalaryAssignmentData[] assignments)
+    {
+        _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([.. assignments]);
+        _repository.Setup(r => r.GetPartTypeCountPlaces(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<int, int?> { [1] = 1, [AdditionType] = 1, [OrderSalaryType] = 1 });
     }
 
     [Fact]
@@ -468,7 +514,7 @@ public sealed class SalaryHandlersTests
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert: 2 სთ × 8 = 16 (ტიპი 1) + 3 = 19 → 20
-        Assert.Equal(new SalaryCountResponse(1, 1, 1), result.Value);
+        Assert.Equal(new SalaryCountResponse(1, 1, 1, 0), result.Value);
         _repository.Verify(r => r.RemoveLine(It.Is<SalaryLine>(l => l.SaId == 30)), Times.Once);
         _repository.Verify(r => r.RemovePart(It.Is<SalaryPart>(p => p.SpId == 20)), Times.Once);
         _repository.Verify(r => r.RemovePart(It.Is<SalaryPart>(p => p.SpId == 21)), Times.Never);
@@ -505,7 +551,91 @@ public sealed class SalaryHandlersTests
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert
-        Assert.Equal(new SalaryCountResponse(2, 2, 3), result.Value);
+        Assert.Equal(new SalaryCountResponse(2, 2, 3, 0), result.Value);
+    }
+
+    //D227, D230: ბრძანების ხელფასი (N = 0.8 × 1250) თავისი ტიპით და ბრძანებით იწერება, ძველი ბრძანების მდგენელი და
+    //კავშირი იშლება, ახალი კავშირი იწერება. სტრიქონი: 16 + 3 + 1000 = 1019 → 1020
+    [Fact]
+    public async Task Count_WritesTheOrderPartsAndLinksAndReplacesTheOldOnes()
+    {
+        // Arrange
+        SalaryHeader header = WithCountData();
+        var oldOrderPart = new SalaryPart
+        {
+            SpId = 22,
+            ShId = 2,
+            TeacherContractId = 1,
+            SalaryPartTypeId = OrderSalaryType,
+            SpAmount = 1m,
+            SalaryOrderId = 6
+        };
+        header.SalaryParts.Add(oldOrderPart);
+        header.SalaryHeaderOrders.Add(new SalaryHeaderOrder { ShId = 2, SalaryOrderId = 6 });
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+
+        // Act
+        Result<SalaryCountResponse> result =
+            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+                new CountSalaryCommand(2), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(new SalaryCountResponse(1, 1, 1, 1), result.Value);
+        _repository.Verify(r => r.RemovePart(oldOrderPart), Times.Once);
+        Assert.Equal([(21, AdditionType, 3m, (int?)null), (0, 1, 16m, null), (0, OrderSalaryType, 1000m, 7)],
+            header.SalaryParts.Select(p => (p.SpId, p.SalaryPartTypeId ?? 0, p.SpAmount, p.SalaryOrderId)));
+        Assert.Equal([7], header.SalaryHeaderOrders.Select(l => l.SalaryOrderId));
+        Assert.Equal(1020m, Assert.Single(header.SalaryLines).SaNetAmountRound);
+        VerifySaved(Times.Once());
+    }
+
+    //D229: ხელით ჩაწერილი იმავე სახის მდგენელი და ბრძანების ხელფასი ერთად ორმაგი ხელფასი იქნებოდა
+    [Fact]
+    public async Task Count_ManualPartOfTheOrderSalaryType_Returns409AndChangesNothing()
+    {
+        // Arrange
+        SalaryHeader header = WithCountData();
+        header.SalaryParts.Add(new SalaryPart
+        {
+            SpId = 23,
+            ShId = 2,
+            TeacherContractId = 1,
+            SalaryPartTypeId = OrderSalaryType,
+            SpAmount = 1000m
+        });
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+        _repository.Setup(r => r.GetEmployeeLookups(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(1, "Alpha Ann / T1"), new LookupItemResponse(2, "Beta Bob / T2")]);
+
+        // Act
+        Result<SalaryCountResponse> result =
+            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+                new CountSalaryCommand(2), CancellationToken.None);
+
+        // Assert
+        AssertError(result, SalaryErrors.ManualPartDuplicatesOrder([]));
+        Assert.Contains("Alpha Ann / T1", result.Error.Description, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beta Bob", result.Error.Description, StringComparison.Ordinal);
+        _repository.Verify(r => r.RemoveLine(It.IsAny<SalaryLine>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
+    //სხვა ტიპის ხელით ჩაწერილი მდგენელი (დანამატი) ბრძანების ხელფასს არ ეჯახება
+    [Fact]
+    public async Task Count_ManualPartOfAnotherType_IsKeptNextToTheOrderPart()
+    {
+        // Arrange
+        WithCountData();
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+
+        // Act
+        Result<SalaryCountResponse> result =
+            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+                new CountSalaryCommand(2), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        _repository.Verify(r => r.RemovePart(It.Is<SalaryPart>(p => p.SpId == 21)), Times.Never);
     }
 
     [Fact]

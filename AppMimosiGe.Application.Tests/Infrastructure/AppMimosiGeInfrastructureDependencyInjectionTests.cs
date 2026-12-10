@@ -12,6 +12,7 @@ using AppMimosiGe.Application.Payments;
 using AppMimosiGe.Application.Reports;
 using AppMimosiGe.Application.Rights;
 using AppMimosiGe.Application.Salary;
+using AppMimosiGe.Application.SalaryOrders;
 using AppMimosiGe.Application.StudentContracts;
 using AppMimosiGe.Application.TeacherContracts;
 using AppMimosiGe.Application.WorkHours;
@@ -261,6 +262,22 @@ public sealed class AppMimosiGeInfrastructureDependencyInjectionTests
         // Assert
         ServiceDescriptor descriptor = Assert.Single(services, s => s.ServiceType == typeof(ISalaryRepository));
         Assert.Equal(typeof(SalaryRepository), descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Fact]
+    public void AddAppMimosiGeInfrastructure_RegistersSalaryOrdersRepositoryAsScoped()
+    {
+        // Arrange
+        var services = new ServiceCollection();
+
+        // Act
+        services.AddAppMimosiGeInfrastructure(null);
+
+        // Assert
+        ServiceDescriptor descriptor =
+            Assert.Single(services, s => s.ServiceType == typeof(ISalaryOrdersRepository));
+        Assert.Equal(typeof(SalaryOrdersRepository), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 

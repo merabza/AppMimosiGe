@@ -6,7 +6,8 @@ namespace AppMimosiGe.Application.Salary.Models;
 /// <summary>
 ///     გამოთვლის საწყისი მონაცემები. LessonRows დარიცხვის თარიღის წინა და იმავე თვის გაკვეთილებია; OperationMonths
 ///     სამუშაო თვეების პირველი რიცხვები; HourRates სქემის საათობრივი ხელფასი ხელზე; PartTypeCountPlaces ტიპის
-///     გამოთვლის ადგილი; ManualParts უწყისის ტიპი 1-ის გარდა ყველა მდგენელი
+///     გამოთვლის ადგილი; ManualParts უწყისის ტიპი 1-ის გარდა ყველა მდგენელი: ხელით შეტანილი და ბრძანებით დანიშნული
+///     ხელფასი (D227)
 /// </summary>
 public sealed record SalaryCalculationInput(
     DateTime ChargeDate,

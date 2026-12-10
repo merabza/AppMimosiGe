@@ -226,9 +226,9 @@ public sealed class SalaryRepositoryTests : IDisposable
         Assert.Equal((1, Day(2026, 10, 5), Day(2026, 10, 4)),
             (header.ShId, header.ShChargeDate, header.ShTransferDate));
         Assert.Equal([
-            new SalaryPartResponse(22, 1, "Alpha Ann / T3.01", null, null, 1m),
-            new SalaryPartResponse(20, 1, "Alpha Ann / T3.01", 1, "Lessons", 16m),
-            new SalaryPartResponse(21, 2, "Beta Bob / T1.02", 4, "Deduction", 5m)
+            new SalaryPartResponse(22, 1, "Alpha Ann / T3.01", null, null, 1m, null, null),
+            new SalaryPartResponse(20, 1, "Alpha Ann / T3.01", 1, "Lessons", 16m, null, null),
+            new SalaryPartResponse(21, 2, "Beta Bob / T1.02", 4, "Deduction", 5m, null, null)
         ], header.Parts);
         //Access-ის ქვეფორმის რიგი: დარიცხული თანხა კლებადობით
         Assert.Equal([30, 31], header.Lines.Select(l => l.SaId));
@@ -324,6 +324,120 @@ public sealed class SalaryRepositoryTests : IDisposable
     public async Task GetHeader_Missing_ReturnsNull()
     {
         Assert.Null(await _repository.GetHeader(99));
+    }
+
+    private void SetContractEndDate(int contractId, DateTime contractEndDate)
+    {
+        _context.TeacherContracts.Single(c => c.Id == contractId).ContractEndDate = contractEndDate;
+        _context.SaveChanges();
+        _context.ChangeTracker.Clear();
+    }
+
+    private static SalaryOrder Order(int id, ESalaryOrderType orderType, int number, DateTime orderDate,
+        int? assignmentOrderId = null)
+    {
+        return new SalaryOrder
+        {
+            Id = id,
+            OrderType = orderType,
+            NumberYear = 26,
+            Number = number,
+            IssueDate = orderDate,
+            OrderDate = orderDate,
+            TeacherContractId = 1,
+            AssignmentOrderId = assignmentOrderId,
+            SalaryPartTypeId = orderType == ESalaryOrderType.Assignment ? 6 : null,
+            GrossAmount = orderType == ESalaryOrderType.Assignment ? 1250m : null,
+            OrganizationName = "ორგანიზაცია",
+            SignerTitle = "დირექტორი",
+            SignerName = "ხელმომწერი",
+            CreatedByUserName = "accountant"
+        };
+    }
+
+    //D227: ბრძანებით დანიშნული ხელფასის მდგენელს ბრძანება და მისი ნომერი აქვს
+    [Fact]
+    public async Task GetHeader_OrderPart_HasItsOrderAndNumber()
+    {
+        // Arrange
+        AddAndSave(Order(7, ESalaryOrderType.Assignment, 7, Day(2026, 9, 1)), new SalaryPart
+        {
+            SpId = 25,
+            ShId = 2,
+            TeacherContractId = 1,
+            SalaryPartTypeId = 6,
+            SpAmount = 1000m,
+            SalaryOrderId = 7
+        });
+
+        // Act
+        SalaryHeaderResponse? header = await _repository.GetHeader(2);
+
+        // Assert
+        Assert.Equal(new SalaryPartResponse(25, 1, "Alpha Ann / T3.01", 6, "Other", 1000m, 7, "26.7"),
+            Assert.Single(header!.Parts));
+    }
+
+    [Fact]
+    public async Task GetSalaryAssignments_HaveTheirRemovalDateAndContractEnd()
+    {
+        // Arrange
+        AddAndSave(Order(7, ESalaryOrderType.Assignment, 7, Day(2026, 9, 1)),
+            Order(8, ESalaryOrderType.Assignment, 8, Day(2026, 10, 1)),
+            Order(9, ESalaryOrderType.Removal, 9, Day(2026, 11, 15), 7));
+        SetContractEndDate(1, Day(2027, 6, 30));
+
+        // Act
+        List<SalaryAssignmentData> assignments = await _repository.GetSalaryAssignments();
+
+        // Assert
+        Assert.Equal([
+            new SalaryAssignmentData(7, 1, 6, Day(2026, 9, 1), 1250m, 9, Day(2026, 11, 15), Day(2027, 6, 30)),
+            new SalaryAssignmentData(8, 1, 6, Day(2026, 10, 1), 1250m, null, null, Day(2027, 6, 30))
+        ], assignments.OrderBy(a => a.OrderId));
+    }
+
+    [Fact]
+    public async Task GetHolidays_ReturnsEveryHoliday()
+    {
+        // Arrange
+        AddAndSave(new Holiday { Id = 1, HolidayName = "შობა", HolidayDate = Day(2020, 1, 7), IsYearly = true },
+            new Holiday
+            {
+                Id = 2,
+                HolidayName = "აღდგომა",
+                HolidayDate = Day(2027, 5, 2),
+                ValidTo = Day(2027, 12, 31)
+            });
+
+        // Act
+        List<HolidayData> holidays = await _repository.GetHolidays();
+
+        // Assert
+        Assert.Equal([
+            new HolidayData(Day(2020, 1, 7), true, null), new HolidayData(Day(2027, 5, 2), false, Day(2027, 12, 31))
+        ], holidays.OrderBy(h => h.HolidayDate));
+    }
+
+    [Fact]
+    public async Task GetHeaderWithDataForChange_LoadsTheOrderLinks()
+    {
+        // Arrange
+        AddAndSave(Order(7, ESalaryOrderType.Assignment, 7, Day(2026, 9, 1)),
+            new SalaryHeaderOrder { ShId = 1, SalaryOrderId = 7 });
+
+        // Act
+        SalaryHeader? header = await _repository.GetHeaderWithDataForChange(1);
+
+        // Assert
+        SalaryHeaderOrder link = Assert.Single(header!.SalaryHeaderOrders);
+        Assert.Equal(7, link.SalaryOrderId);
+
+        // Act
+        _repository.RemoveHeaderOrder(link);
+
+        // Assert
+        Assert.Equal(EntityState.Deleted, _context.Entry(link).State);
     }
 
     [Fact]

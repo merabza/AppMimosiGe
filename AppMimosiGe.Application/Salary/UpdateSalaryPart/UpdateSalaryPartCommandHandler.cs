@@ -15,7 +15,7 @@ namespace AppMimosiGe.Application.Salary.UpdateSalaryPart;
 public sealed class UpdateSalaryPartCommandHandler(ISalaryRepository repository, IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateSalaryPartCommand>
 {
-    //უწყისი არ იცვლება; გამოთვლით შექმნილი მდგენელი (ტიპი 1) ხელით არ იცვლება
+    //უწყისი არ იცვლება; გამოთვლით შექმნილი მდგენელი (ტიპი 1 და ბრძანებით დანიშნული ხელფასი, D227) ხელით არ იცვლება
     public async Task<Result> Handle(UpdateSalaryPartCommand command, CancellationToken cancellationToken)
     {
         SalaryPart? part = await repository.GetPartForChange(command.SpId, cancellationToken);
@@ -27,6 +27,11 @@ public sealed class UpdateSalaryPartCommandHandler(ISalaryRepository repository,
         if (part.SalaryPartTypeId == SalaryCalculator.LessonSalaryPartTypeId)
         {
             return Result.Failure(SalaryErrors.PartIsCalculated);
+        }
+
+        if (part.SalaryOrderId is not null)
+        {
+            return Result.Failure(SalaryErrors.PartIsFromOrder);
         }
 
         SalaryPartRequest request = command.Request!;

@@ -18,8 +18,9 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
     : ICommandHandler<CountSalaryCommand, SalaryCountResponse>
 {
     //Access-ის CountSalary: უწყისის სტრიქონები (დეტალებით) და ტიპი 1-ის მდგენელები იშლება, ხელით შეტანილი
-    //მდგენელები რჩება, შემდეგ ყველაფერი თავიდან ითვლება. ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში).
-    //დადასტურებას ("Clear old data?") UI ითხოვს
+    //მდგენელები რჩება, შემდეგ ყველაფერი თავიდან ითვლება. ბრძანებით დანიშნული ხელფასის მდგენელები და ბრძანებების
+    //კავშირებიც თავიდან იწერება (D227, D230). ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში). დადასტურებას
+    //("Clear old data?") UI ითხოვს
     public async Task<Result<SalaryCountResponse>> Handle(CountSalaryCommand command,
         CancellationToken cancellationToken)
     {
@@ -29,29 +30,36 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
             return SalaryErrors.SalaryHeaderNotFound;
         }
 
+        List<SalaryContractData> contracts = await repository.GetContracts(cancellationToken);
+        SalaryOrderPartsResult orderParts = SalaryOrderPartsCalculator.Calculate(header.ShChargeDate,
+            await repository.GetSalaryAssignments(cancellationToken), contracts.ToDictionary(x => x.Id),
+            await repository.GetHolidays(cancellationToken));
+
+        List<SalaryPartData> manualParts =
+        [
+            .. header.SalaryParts
+                .Where(x => x.SalaryPartTypeId != SalaryCalculator.LessonSalaryPartTypeId && x.SalaryOrderId is null)
+                .Select(x => new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.SpAmount))
+        ];
+        if (await DuplicatedOrderParts(orderParts, manualParts, cancellationToken) is { } duplicatesError)
+        {
+            return duplicatesError;
+        }
+
         //ჩვეულებრივ კონტრაქტს წინა თვის გაკვეთილები ეკუთვნის, NextMonth-ისას იმავე თვისა
         DateTime from = SalaryCalculator.LineMonthDate(header.ShChargeDate);
-        var input = new SalaryCalculationInput(header.ShChargeDate, await repository.GetContracts(cancellationToken),
+        var input = new SalaryCalculationInput(header.ShChargeDate, contracts,
             await repository.GetLessonRows(from, from.AddMonths(2), cancellationToken),
             (await repository.GetOperationMonths(cancellationToken)).ToHashSet(),
             await repository.GetHourRates(cancellationToken),
             await repository.GetPartTypeCountPlaces(cancellationToken), [
-                .. header.SalaryParts.Where(x => x.SalaryPartTypeId != SalaryCalculator.LessonSalaryPartTypeId)
-                    .Select(x => new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.SpAmount))
+                .. manualParts,
+                .. orderParts.Parts.Select(x =>
+                    new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.Amount))
             ]);
         SalaryCalculationResult result = SalaryCalculator.Calculate(input);
 
-        //დეტალებს ბაზა შლის კასკადით
-        foreach (SalaryLine line in header.SalaryLines.ToList())
-        {
-            repository.RemoveLine(line);
-        }
-
-        foreach (SalaryPart part in header.SalaryParts
-                     .Where(x => x.SalaryPartTypeId == SalaryCalculator.LessonSalaryPartTypeId).ToList())
-        {
-            repository.RemovePart(part);
-        }
+        RemoveCalculatedData(header);
 
         foreach (CalculatedSalaryPart part in result.LessonParts)
         {
@@ -63,6 +71,22 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
             });
         }
 
+        foreach (CalculatedSalaryOrderPart part in orderParts.Parts)
+        {
+            header.SalaryParts.Add(new SalaryPart
+            {
+                TeacherContractId = part.TeacherContractId,
+                SalaryPartTypeId = part.SalaryPartTypeId,
+                SpAmount = part.Amount,
+                SalaryOrderId = part.SalaryOrderId
+            });
+        }
+
+        foreach (int orderId in orderParts.UsedOrderIds)
+        {
+            header.SalaryHeaderOrders.Add(new SalaryHeaderOrder { SalaryOrderId = orderId });
+        }
+
         foreach (CalculatedSalaryLine line in result.Lines)
         {
             header.SalaryLines.Add(ToSalaryLine(line));
@@ -70,7 +94,50 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new SalaryCountResponse(result.LessonParts.Count, result.Lines.Count,
-            result.Lines.Sum(x => x.Details.Count));
+            result.Lines.Sum(x => x.Details.Count), orderParts.Parts.Count);
+    }
+
+    //D229: ბრძანების ხელფასი და იმავე თანამშრომლის იმავე სახის ხელით ჩაწერილი მდგენელი ორმაგი ხელფასი იქნებოდა
+    private async Task<Error?> DuplicatedOrderParts(SalaryOrderPartsResult orderParts,
+        List<SalaryPartData> manualParts, CancellationToken cancellationToken)
+    {
+        HashSet<int> duplicatedContractIds =
+        [
+            .. orderParts.Parts.Where(orderPart => manualParts.Any(manualPart =>
+                    manualPart.TeacherContractId == orderPart.TeacherContractId &&
+                    manualPart.SalaryPartTypeId == orderPart.SalaryPartTypeId))
+                .Select(orderPart => orderPart.TeacherContractId)
+        ];
+        if (duplicatedContractIds.Count == 0)
+        {
+            return null;
+        }
+
+        List<LookupItemResponse> employees = await repository.GetEmployeeLookups(cancellationToken);
+        return SalaryErrors.ManualPartDuplicatesOrder([
+            .. employees.Where(x => duplicatedContractIds.Contains(x.Id)).Select(x => x.Name)
+        ]);
+    }
+
+    //დეტალებს ბაზა შლის კასკადით
+    private void RemoveCalculatedData(SalaryHeader header)
+    {
+        foreach (SalaryLine line in header.SalaryLines.ToList())
+        {
+            repository.RemoveLine(line);
+        }
+
+        foreach (SalaryPart part in header.SalaryParts.Where(x =>
+                     x.SalaryPartTypeId == SalaryCalculator.LessonSalaryPartTypeId || x.SalaryOrderId is not null)
+                     .ToList())
+        {
+            repository.RemovePart(part);
+        }
+
+        foreach (SalaryHeaderOrder headerOrder in header.SalaryHeaderOrders.ToList())
+        {
+            repository.RemoveHeaderOrder(headerOrder);
+        }
     }
 
     private static SalaryLine ToSalaryLine(CalculatedSalaryLine line)

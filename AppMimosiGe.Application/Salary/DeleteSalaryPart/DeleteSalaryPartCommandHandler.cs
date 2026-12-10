@@ -13,7 +13,7 @@ namespace AppMimosiGe.Application.Salary.DeleteSalaryPart;
 public sealed class DeleteSalaryPartCommandHandler(ISalaryRepository repository, IUnitOfWork unitOfWork)
     : ICommandHandler<DeleteSalaryPartCommand>
 {
-    //გამოთვლით შექმნილ მდგენელს (ტიპი 1) მხოლოდ ხელახალი გამოთვლა შლის
+    //გამოთვლით შექმნილ მდგენელს (ტიპი 1 და ბრძანებით დანიშნული ხელფასი, D227) მხოლოდ ხელახალი გამოთვლა შლის
     public async Task<Result> Handle(DeleteSalaryPartCommand command, CancellationToken cancellationToken)
     {
         SalaryPart? part = await repository.GetPartForChange(command.SpId, cancellationToken);
@@ -25,6 +25,11 @@ public sealed class DeleteSalaryPartCommandHandler(ISalaryRepository repository,
         if (part.SalaryPartTypeId == SalaryCalculator.LessonSalaryPartTypeId)
         {
             return Result.Failure(SalaryErrors.PartIsCalculated);
+        }
+
+        if (part.SalaryOrderId is not null)
+        {
+            return Result.Failure(SalaryErrors.PartIsFromOrder);
         }
 
         repository.RemovePart(part);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AppMimosiGe.Application.GroupOrders.Models;
 using AppMimosiGe.Application.Salary;
 using AppMimosiGe.Application.Salary.Models;
 using AppMimosiGeShared.Contracts.V1.Responses;
@@ -32,7 +33,7 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             return null;
         }
 
-        List<SalaryPartResponse> parts = await context.SalaryParts.AsNoTracking().Where(p => p.ShId == shId)
+        var partRows = await context.SalaryParts.AsNoTracking().Where(p => p.ShId == shId)
             .Select(p => new
             {
                 p.SpId,
@@ -42,10 +43,20 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
                     " / " + p.TeacherContract.ContractNumber,
                 p.SalaryPartTypeId,
                 SalaryPartTypeName = p.SalaryPartType == null ? null : p.SalaryPartType.SptName,
-                p.SpAmount
-            }).OrderBy(p => p.EmployeeName).ThenBy(p => p.SalaryPartTypeId).ThenBy(p => p.SpId).Select(p =>
-                new SalaryPartResponse(p.SpId, p.TeacherContractId, p.EmployeeName, p.SalaryPartTypeId,
-                    p.SalaryPartTypeName, p.SpAmount)).ToListAsync(cancellationToken);
+                p.SpAmount,
+                p.SalaryOrderId,
+                OrderNumberYear = p.SalaryOrder == null ? (int?)null : p.SalaryOrder.NumberYear,
+                OrderNumber = p.SalaryOrder == null ? (int?)null : p.SalaryOrder.Number
+            }).OrderBy(p => p.EmployeeName).ThenBy(p => p.SalaryPartTypeId).ThenBy(p => p.SpId)
+            .ToListAsync(cancellationToken);
+        List<SalaryPartResponse> parts =
+        [
+            .. partRows.Select(p => new SalaryPartResponse(p.SpId, p.TeacherContractId, p.EmployeeName,
+                p.SalaryPartTypeId, p.SalaryPartTypeName, p.SpAmount, p.SalaryOrderId,
+                p.OrderNumberYear is { } numberYear && p.OrderNumber is { } number
+                    ? new OrderNumber(numberYear, number).ToString()
+                    : null))
+        ];
 
         List<SalaryLineResponse> lines = await context.SalaryLines.AsNoTracking().Where(l => l.ShId == shId)
             .Select(l => new
@@ -88,8 +99,8 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
 
     public Task<SalaryHeader?> GetHeaderWithDataForChange(int shId, CancellationToken cancellationToken = default)
     {
-        return context.SalaryHeaders.Include(h => h.SalaryParts).Include(h => h.SalaryLines).AsSplitQuery()
-            .SingleOrDefaultAsync(h => h.ShId == shId, cancellationToken);
+        return context.SalaryHeaders.Include(h => h.SalaryParts).Include(h => h.SalaryLines)
+            .Include(h => h.SalaryHeaderOrders).AsSplitQuery().SingleOrDefaultAsync(h => h.ShId == shId, cancellationToken);
     }
 
     public Task<bool> HeaderExists(int shId, CancellationToken cancellationToken = default)
@@ -177,6 +188,22 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             .ToDictionaryAsync(x => x.SptId, x => x.SptCountPlaceId, cancellationToken);
     }
 
+    //დანიშვნის ბრძანებები მოხსნის თარიღით (პირველი დღე ხელფასის გარეშე) და კონტრაქტის დასრულებით
+    public Task<List<SalaryAssignmentData>> GetSalaryAssignments(CancellationToken cancellationToken = default)
+    {
+        return context.SalaryOrders.AsNoTracking().Where(o => o.OrderType == ESalaryOrderType.Assignment).Select(o =>
+            new SalaryAssignmentData(o.Id, o.TeacherContractId, o.SalaryPartTypeId ?? 0, o.OrderDate,
+                o.GrossAmount ?? 0m, o.RemovalOrder == null ? (int?)null : o.RemovalOrder.Id,
+                o.RemovalOrder == null ? (DateTime?)null : o.RemovalOrder.OrderDate, o.TeacherContract.ContractEndDate))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default)
+    {
+        return context.Holidays.AsNoTracking().Select(h => new HolidayData(h.HolidayDate, h.IsYearly, h.ValidTo))
+            .ToListAsync(cancellationToken);
+    }
+
     //Access-ის ExportTransferFile-ის query (GROUP BY-ისა და განაცემის სახის INNER JOIN-ის გარეშე, D107)
     public async Task<List<TransferFileRow>> GetTransferFileRows(int shId,
         CancellationToken cancellationToken = default)
@@ -239,5 +266,10 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
     public void RemoveLine(SalaryLine line)
     {
         context.SalaryLines.Remove(line);
+    }
+
+    public void RemoveHeaderOrder(SalaryHeaderOrder headerOrder)
+    {
+        context.SalaryHeaderOrders.Remove(headerOrder);
     }
 }

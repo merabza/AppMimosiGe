@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using AppMimosiGe.Application.GroupOrders.Models;
+using AppMimosiGe.Application.SalaryOrders.Models;
+using AppMimosiGeShared.Contracts.V1.Responses;
+using MimosiGeCore.Domain.Models;
+
+namespace AppMimosiGe.Application.SalaryOrders;
+
+/// <summary>
+///     ხელფასის ბრძანებების რეპოზიტორია (D223–D230). რეალიზაცია AppMimosiGe.Infrastructure-შია
+/// </summary>
+public interface ISalaryOrdersRepository
+{
+    //ნომრის კლებადობით; IsLocked: ბრძანებით დათვლილი უწყისის გადარიცხვის თარიღი today-ზე ადრეა
+    Task<List<SalaryOrderRowResponse>> GetOrders(DateTime today, CancellationToken cancellationToken = default);
+
+    Task<SalaryOrderResponse?> GetOrder(int orderId, DateTime today, CancellationToken cancellationToken = default);
+
+    Task<SalaryOrderPrintResponse?> GetPrint(int orderId, CancellationToken cancellationToken = default);
+
+    //ფორმის ცნობარები: ყველა კონტრაქტი, ხელფასის სახეები (დანამატის ტიპები, ტიპი 1-ის გარდა), დანიშვნები
+    Task<List<SalaryOrderEmployeeResponse>> GetEmployees(CancellationToken cancellationToken = default);
+    Task<List<LookupItemResponse>> GetSalaryTypes(CancellationToken cancellationToken = default);
+    Task<List<SalaryOrderAssignmentLookupResponse>> GetAssignments(CancellationToken cancellationToken = default);
+
+    Task<SalaryOrderEmployeeResponse?> GetEmployee(int teacherContractId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> IsSalaryType(int salaryPartTypeId, CancellationToken cancellationToken = default);
+
+    //შესაცვლელად ან წასაშლელად, EF-ის თვალყურის დევნებით: მოხსნითა და ბრძანების მდგენელებით
+    Task<SalaryOrder?> GetOrderForChange(int orderId, CancellationToken cancellationToken = default);
+
+    //ბრძანებით დათვლილი უწყისი, რომლის გადარიცხვის თარიღი today-ზე ადრეა (უადრესი); null: ბრძანება არ იკეტება (D230)
+    Task<SalaryHeaderDates?> GetPaidHeaderOfOrder(int orderId, DateTime today,
+        CancellationToken cancellationToken = default);
+
+    //წლის შემდეგი ნომერი; მთვლელი ბრძანებასთან ერთად ინახება
+    Task<OrderNumber> NextNumber(int numberYear, CancellationToken cancellationToken = default);
+
+    void AddOrder(SalaryOrder order);
+    void RemoveOrder(SalaryOrder order);
+    void RemovePart(SalaryPart part);
+}

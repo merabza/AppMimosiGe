@@ -21,7 +21,7 @@ public interface ISalaryRepository
     //შესაცვლელად ან წასაშლელად, EF-ის თვალყურის დევნებით
     Task<SalaryHeader?> GetHeaderForChange(int shId, CancellationToken cancellationToken = default);
 
-    //გამოთვლისთვის: უწყისი მისი მდგენელებით და სტრიქონებით, EF-ის თვალყურის დევნებით
+    //გამოთვლისთვის: უწყისი მისი მდგენელებით, სტრიქონებით და ბრძანებების კავშირებით, EF-ის თვალყურის დევნებით
     Task<SalaryHeader?> GetHeaderWithDataForChange(int shId, CancellationToken cancellationToken = default);
 
     Task<bool> HeaderExists(int shId, CancellationToken cancellationToken = default);
@@ -47,6 +47,11 @@ public interface ISalaryRepository
     Task<Dictionary<int, decimal>> GetHourRates(CancellationToken cancellationToken = default);
     Task<Dictionary<int, int?>> GetPartTypeCountPlaces(CancellationToken cancellationToken = default);
 
+    //ხელფასის დანიშვნის ბრძანებები მათი მოხსნის თარიღითა და კონტრაქტის დასრულებით (D223) და არასამუშაო დღეები (D224)
+    Task<List<SalaryAssignmentData>> GetSalaryAssignments(CancellationToken cancellationToken = default);
+
+    Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default);
+
     Task<List<TransferFileRow>> GetTransferFileRows(int shId, CancellationToken cancellationToken = default);
 
     //უწყისები, რომელთა გადარიცხვის თარიღი [from, toExclusive)-შია
@@ -58,4 +63,5 @@ public interface ISalaryRepository
     void AddPart(SalaryPart part);
     void RemovePart(SalaryPart part);
     void RemoveLine(SalaryLine line);
+    void RemoveHeaderOrder(SalaryHeaderOrder headerOrder);
 }

@@ -76,6 +76,13 @@ using AppMimosiGe.Application.Salary.GetTransferFile;
 using AppMimosiGe.Application.Salary.Models;
 using AppMimosiGe.Application.Salary.UpdateSalaryHeader;
 using AppMimosiGe.Application.Salary.UpdateSalaryPart;
+using AppMimosiGe.Application.SalaryOrders.CreateSalaryOrder;
+using AppMimosiGe.Application.SalaryOrders.DeleteSalaryOrder;
+using AppMimosiGe.Application.SalaryOrders.GetSalaryOrder;
+using AppMimosiGe.Application.SalaryOrders.GetSalaryOrderFormLookups;
+using AppMimosiGe.Application.SalaryOrders.GetSalaryOrderPrint;
+using AppMimosiGe.Application.SalaryOrders.GetSalaryOrders;
+using AppMimosiGe.Application.SalaryOrders.UpdateSalaryOrder;
 using AppMimosiGe.Application.StudentContracts.CreateStudentContract;
 using AppMimosiGe.Application.StudentContracts.DeleteStudentContract;
 using AppMimosiGe.Application.StudentContracts.GetStudentContract;
@@ -223,6 +230,14 @@ internal static class EndpointsTestApp
         builder.Services.AddSingleton(Mock.Of<ICommandHandler<CountSalaryCommand, SalaryCountResponse>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetTransferFileQuery, SalaryFile>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetDeclarationFileQuery, SalaryFile>>());
+        builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetSalaryOrdersQuery, List<SalaryOrderRowResponse>>>());
+        builder.Services.AddSingleton(
+            Mock.Of<IQueryHandler<GetSalaryOrderFormLookupsQuery, SalaryOrderFormLookupsResponse>>());
+        builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetSalaryOrderQuery, SalaryOrderResponse>>());
+        builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetSalaryOrderPrintQuery, SalaryOrderPrintResponse>>());
+        builder.Services.AddSingleton(Mock.Of<ICommandHandler<CreateSalaryOrderCommand, int>>());
+        builder.Services.AddSingleton(Mock.Of<ICommandHandler<UpdateSalaryOrderCommand>>());
+        builder.Services.AddSingleton(Mock.Of<ICommandHandler<DeleteSalaryOrderCommand>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetReportCatalogQuery, ReportCatalogResponse>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<GetReportLookupsQuery, ReportLookupsResponse>>());
         builder.Services.AddSingleton(Mock.Of<IQueryHandler<RunReportQuery, ReportResponse>>());
