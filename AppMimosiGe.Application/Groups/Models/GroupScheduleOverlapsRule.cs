@@ -12,14 +12,17 @@ namespace AppMimosiGe.Application.Groups.Models;
 ///     r18-სა და r19-ში): გაუქმებული არ არის და მეორე მხარე ჰყავს, ანუ მასწავლებლის შემოწმებისას ერთი მოსწავლე მაინც,
 ///     მოსწავლისას მასწავლებელი. უმოქმედო ჯგუფი არავის დროს არ იკავებს. ჯგუფის რედაქტორი არ ინახავს ჯგუფს, რომლის
 ///     მასწავლებელსაც ან მოსწავლესაც სხვა ჯგუფთან გადაფარვა აქვს დღეს ან მომავალში, მათ შორის უკვე არსებულიც. დღემდე
-///     დასრულებული გადაფარვა შენახვას არ აბრკოლებს (D203: დროებით, ბრძანებებზე გადასვლისას გამკაცრდება). ერთი ჯგუფის
-///     შიგნით გადაფარვას ვალიდატორი არ უშვებს (D55)
+///     დასრულებული გადაფარვა შენახვას არ აბრკოლებს (D203: დროებით, ბრძანებებზე გადასვლისას გამკაცრდება). გადაფარვა
+///     მხოლოდ მაშინ ითვლება, თუ მის დღეებში მისი კვირის დღე ერთხელ მაინც ხვდება, ანუ გაკვეთილები რეალურად ემთხვევა
+///     (D232): კვირის შუაში დაწყებული ან დასრულებული სტრიქონების საერთო რამდენიმე დღე შეიძლება ამ დღეს არ შეიცავდეს.
+///     ერთი ჯგუფის შიგნით გადაფარვას ვალიდატორი არ უშვებს (D55)
 /// </summary>
 public static class GroupScheduleOverlapsRule
 {
     /// <summary>
-    ///     schedule-ის (შენახვის შემდგომი მდგომარეობით) გადაფარვები სხვა ჯგუფებთან, რომელთა დღეები today-ს ან მის
-    ///     შემდეგ დღეებსაც ეხება (D203); ასეთი გადაფარვა თავისი ყველა დღით ბრუნდება. იმავე GrpId-ის ჯგუფი არ ედრება.
+    ///     schedule-ის (შენახვის შემდგომი მდგომარეობით) გადაფარვები სხვა ჯგუფებთან, რომელთა დღეებში today-დან ან მის
+    ///     შემდეგ მათი კვირის დღე ერთხელ მაინც ხვდება (D203, D232); ასეთი გადაფარვა თავისი ყველა დღით ბრუნდება. იმავე
+    ///     GrpId-ის ჯგუფი არ ედრება.
     ///     რიგი: პირველი დღე, სხვა ჯგუფის კოდი, კვირის დღე, სხვა ჯგუფის დრო, კონტრაქტი (ერთ ჯგუფში ერთ დღეს ორი
     ///     მასწავლებელი ვალიდატორით ვერ იქნება, მოსწავლე კი ბევრია)
     /// </summary>
@@ -43,16 +46,18 @@ public static class GroupScheduleOverlapsRule
 
         return
         [
-            .. overlaps.Where(o => IsCurrentOrFuture(o, today)).OrderBy(o => o.FromDate)
+            .. overlaps.Where(o => HasLessonFrom(o, today)).OrderBy(o => o.FromDate)
                 .ThenBy(o => o.OtherGroupCode, StringComparer.Ordinal).ThenBy(o => o.WeekDayId)
                 .ThenBy(o => o.OtherStartTime).ThenBy(o => o.ContractId)
         ];
     }
 
-    //გადაფარვის დღეებიდან [FromDate, ToDate) ერთი მაინც today-ა ან მის შემდეგაა
-    private static bool IsCurrentOrFuture(GroupScheduleOverlap overlap, DateTime today)
+    //გადაფარვის დღეებიდან [FromDate, ToDate) ერთი მაინც today-ა ან მის შემდეგაა (D203) და მისი კვირის დღეა, ანუ ამ
+    //დღეს ორივე გაკვეთილია (D232)
+    private static bool HasLessonFrom(GroupScheduleOverlap overlap, DateTime today)
     {
-        return GroupPeriods.Overlap(overlap.FromDate, overlap.ToDate, today, null);
+        DateTime fromDate = overlap.FromDate > today ? overlap.FromDate : today;
+        return GroupPeriods.ContainsWeekDay(fromDate, overlap.ToDate, overlap.WeekDayId);
     }
 
     //წევრის (მასწავლებლის ან მოსწავლის) სტრიქონი × განრიგის სტრიქონი × მეორე მხარის უწყვეტი პერიოდი, თუ მათ საერთო
@@ -77,8 +82,8 @@ public static class GroupScheduleOverlapsRule
     }
 
     //მეორე მხარის სტრიქონების დღეები უწყვეტ პერიოდებად: გადამფარავი და ერთმანეთის მომდევნო სტრიქონები ერთდება, რომ
-    //ერთმანეთის შემცვლელმა მოსწავლეებმა ან მასწავლებლებმა გადაფარვა არ დაყონ
-    private static List<GroupSchedulePeriod> Union(IEnumerable<GroupSchedulePeriod> periods)
+    //ერთმანეთის შემცვლელმა მოსწავლეებმა ან მასწავლებლებმა გადაფარვა არ დაყონ (ოთახებისთვის მასწავლებლებიც, D231)
+    internal static List<GroupSchedulePeriod> Union(IEnumerable<GroupSchedulePeriod> periods)
     {
         List<GroupSchedulePeriod> union = [];
         foreach (GroupSchedulePeriod period in periods.OrderBy(p => p.StartDate))

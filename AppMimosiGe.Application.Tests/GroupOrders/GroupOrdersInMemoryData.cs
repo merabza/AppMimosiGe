@@ -72,7 +72,7 @@ internal static class GroupOrdersInMemoryData
         context.WeekDays.AddRange(new WeekDay { Id = 1, Name = "ორშაბათი", ShortName = "ორშ", WeekDayNumber = 1 },
             new WeekDay { Id = 3, Name = "ოთხშაბათი", ShortName = "ოთხ", WeekDayNumber = 3 });
         context.LessonStartTimes.Add(new LessonStartTime { LstId = 4, LstTime = new TimeOnly(15, 0) });
-        context.Rooms.Add(new Room { Id = 1, RoomName = "1" });
+        context.Rooms.AddRange(new Room { Id = 1, RoomName = "1" }, new Room { Id = 2, RoomName = "2" });
         context.OperationMonths.Add(new OperationMonth { MonthDate = Day(12, 1) });
         context.Groups.AddRange(groups);
         context.SaveChanges();

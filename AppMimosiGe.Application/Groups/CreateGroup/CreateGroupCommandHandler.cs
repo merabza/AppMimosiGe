@@ -59,6 +59,14 @@ public sealed class CreateGroupCommandHandler(
             return Result.Failure<int>(studentTimesOverlap);
         }
 
+        //ოთახში სხვა ჯგუფთან დროების გადაფარვა დღეს ან მომავალში არ იქნება (რეპორტი r06, D231, D203)
+        Error? roomTimesOverlap = await repository.FindRoomTimesOverlap(
+            GroupMapper.ToRoomSchedule(group.GrpId, request, lessonStartTimes), today, [], cancellationToken);
+        if (roomTimesOverlap is not null)
+        {
+            return Result.Failure<int>(roomTimesOverlap);
+        }
+
         Dictionary<int, int> defaultSalarySchemes =
             await repository.GetDefaultSalarySchemes(request.Teachers, cancellationToken);
         GroupMapper.ApplyFields(group, request);

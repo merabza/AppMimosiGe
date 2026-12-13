@@ -686,6 +686,35 @@ public sealed class GroupsRepositoryTests : IDisposable
             group.OtherSidePeriods);
     }
 
+    //D231: room 1 is only in group 1's row 31; its row 32 of room 2 is left out. Every teacher and student row of the
+    //group comes as a period
+    [Fact]
+    public async Task GetRoomSchedules_ReturnsTheGroupsOfTheRoomsWithOnlyTheirRowsAndAllTeacherAndStudentPeriods()
+    {
+        List<GroupRoomSchedule> result = await _repository.GetRoomSchedules([1], 0);
+
+        GroupRoomSchedule group = Assert.Single(result);
+        Assert.Equal(1, group.GrpId);
+        Assert.Equal("1001", group.GroupCode);
+        Assert.Null(group.VoidDate);
+        Assert.Equal([new GroupRoomDayTime(1, new GroupScheduleDayTime(3, new TimeOnly(8, 30), 1.5f, Date(9, 1), null))],
+            group.DayTimes);
+        Assert.Equal([new GroupSchedulePeriod(Date(9, 1), Date(9, 20)), new GroupSchedulePeriod(Date(9, 20), null)],
+            group.TeacherPeriods.OrderBy(p => p.StartDate));
+        Assert.Equal([
+            new GroupSchedulePeriod(Date(9, 1), null), new GroupSchedulePeriod(Date(9, 1), Today),
+            new GroupSchedulePeriod(Date(10, 1), null)
+        ], group.StudentPeriods.OrderBy(p => p.StartDate).ThenBy(p => p.EndDate ?? DateTime.MinValue));
+        Assert.Empty(_context.ChangeTracker.Entries());
+    }
+
+    //group 1, the only group of room 2, is the edited group
+    [Fact]
+    public async Task GetRoomSchedules_SkipsTheExceptedGroupAndGroupsOfOtherRooms()
+    {
+        Assert.Empty(await _repository.GetRoomSchedules([2, 99], 1));
+    }
+
     //D179: contract 10 learns in groups 1 (row 21) and 2 (row 24); group 1's rows 22 and 23 of contract 11 are left out,
     //its whole schedule comes with the start times. The other side is every teacher row of the group (D201)
     [Fact]

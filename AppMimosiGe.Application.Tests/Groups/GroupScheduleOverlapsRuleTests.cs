@@ -59,11 +59,14 @@ public sealed class GroupScheduleOverlapsRuleTests
         ], overlaps);
     }
 
-    //D203: the common days are 15.09 until 05.10, so the last one is 04.10. An overlap that is over does not count
+    //D203, D232: the common days are 15.09 until 05.10, and their last Monday, the last day with both lessons, is
+    //28.09. An overlap without such a day from today on does not count
     [Theory]
     [InlineData(9, 1, true)]
     [InlineData(9, 20, true)]
-    [InlineData(10, 4, true)]
+    [InlineData(9, 28, true)]
+    [InlineData(9, 29, false)]
+    [InlineData(10, 4, false)]
     [InlineData(10, 5, false)]
     [InlineData(11, 20, false)]
     public void Find_OverlapCountsUntilItsLastDay(int todayMonth, int todayDay, bool counts)
@@ -85,17 +88,40 @@ public sealed class GroupScheduleOverlapsRuleTests
         Assert.Null(overlap.ToDate);
     }
 
-    //D203: of the two Monday rows of the other group only the one at the same time ended before today (20.11)
+    //D203: of the two Monday rows of the other group only the one at the same time ended before today (Monday 16.11)
     [Fact]
     public void Find_OnlyTheOverlapsThatAreOver_DoNotCount()
     {
         GroupSchedule other = Group(7, "1002", [Member()],
             [DayTime(15, endDate: Day(10, 5)), DayTime(16, startDate: Day(10, 5), endDate: Day(11, 21))]);
 
-        GroupScheduleOverlap overlap = Assert.Single(FindOn(Day(11, 20), Edited(), other));
+        GroupScheduleOverlap overlap = Assert.Single(FindOn(Day(11, 16), Edited(), other));
 
         Assert.Equal(new TimeOnly(16, 0), overlap.OtherStartTime);
         Assert.Equal(Day(11, 21), overlap.ToDate);
+    }
+
+    //D232: the other group's Monday row runs from Tuesday 29.09 until Sunday 04.10, so no Monday falls in the common
+    //days and the lessons never meet
+    [Fact]
+    public void Find_CommonDaysWithoutTheWeekDay_AreNoOverlap()
+    {
+        Assert.Empty(Find(Edited(),
+            Group(7, "1002", [Member()], [DayTime(16, startDate: Day(9, 29), endDate: Day(10, 4))])));
+    }
+
+    //D232: the other group's member starts on Wednesday 30.09. When the edited group's member leaves on Monday 05.10
+    //(the end day is no longer in the period), the common days 30.09–04.10 have no Monday; a day later they have 05.10
+    [Theory]
+    [InlineData(10, 5, false)]
+    [InlineData(10, 6, true)]
+    public void Find_OverlapCountsOnlyWithACommonLessonDay(int endMonth, int endDay, bool counts)
+    {
+        IReadOnlyList<GroupScheduleOverlap> overlaps = Find(
+            Group(42, "1001", [Member(endDate: Day(endMonth, endDay))], [DayTime(15)]),
+            Group(7, "1002", [Member(startDate: Day(9, 30))], [DayTime(16)]));
+
+        Assert.Equal(counts, overlaps.Count == 1);
     }
 
     [Fact]

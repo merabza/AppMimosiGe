@@ -67,6 +67,11 @@ public interface IGroupsRepository
     Task<List<GroupSchedule>> GetStudentSchedules(IReadOnlyCollection<int> studentContractIds, int exceptGrpId,
         CancellationToken cancellationToken = default);
 
+    //ოთახების დროების შესამოწმებლად (D231): ჯგუფები exceptGrpId-ის გარდა, რომელთა განრიგშიც ეს ოთახებია, მხოლოდ ამ
+    //ოთახების განრიგის სტრიქონებით და ყველა მასწავლებლისა და მოსწავლის პერიოდით
+    Task<List<GroupRoomSchedule>> GetRoomSchedules(IReadOnlyCollection<int> roomIds, int exceptGrpId,
+        CancellationToken cancellationToken = default);
+
     //მოსწავლეების "გვარი სახელი / ნომერი" კონტრაქტის ID-ით (შეცდომის ტექსტისთვის)
     Task<Dictionary<int, string>> GetStudentContractNames(IReadOnlyCollection<int> scIds,
         CancellationToken cancellationToken = default);

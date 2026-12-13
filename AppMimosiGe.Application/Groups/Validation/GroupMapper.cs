@@ -144,6 +144,21 @@ public static class GroupMapper
             lessonStartTimes);
     }
 
+    /// <summary>
+    ///     ჯგუფი შენახვის შემდეგ, როგორც მას ApplyFields და ApplyRows შეინახავს, ოთახების დროების შესამოწმებლად (D231).
+    ///     grpId: 0 ახალი ჯგუფისთვის; lessonStartTimes: განრიგის დაწყების დრო ID-ით
+    /// </summary>
+    public static GroupRoomSchedule ToRoomSchedule(int grpId, GroupRequest request,
+        IReadOnlyDictionary<int, TimeOnly> lessonStartTimes)
+    {
+        return new GroupRoomSchedule(grpId, request.GroupCode!.Trim(), request.VoidDate?.Date, [
+            .. request.DayTimePlaces.Select(row => new GroupRoomDayTime(row.RoomId, new GroupScheduleDayTime(
+                row.WeekDayId, lessonStartTimes[row.LessonStartTimeId], row.HoursCount, row.StartDate.Date,
+                row.EndDate?.Date)))
+        ], [.. request.Teachers.Select(row => new GroupSchedulePeriod(row.StartDate.Date, row.EndDate?.Date))],
+            [.. request.Students.Select(row => new GroupSchedulePeriod(row.StartDate.Date, row.EndDate?.Date))]);
+    }
+
     private static GroupSchedule ToSchedule(int grpId, GroupRequest request, IEnumerable<GroupScheduleMember> members,
         IEnumerable<GroupSchedulePeriod> otherSidePeriods, IReadOnlyDictionary<int, TimeOnly> lessonStartTimes)
     {

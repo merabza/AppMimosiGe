@@ -17,8 +17,8 @@ namespace AppMimosiGe.Application.Tests.Groups;
 
 public sealed class GroupsRepositoryExtensionsTests
 {
-    //the last day of the overlap with group 7 (15.09–01.10), so it still counts (D203)
-    private static readonly DateTime Today = Day(9, 30);
+    //the last Monday of the overlap with group 7 (15.09–01.10), so it still counts (D203, D232)
+    private static readonly DateTime Today = Day(9, 28);
     private readonly Mock<IGroupsRepository> _repository = new();
 
     [Fact]
@@ -361,5 +361,168 @@ public sealed class GroupsRepositoryExtensionsTests
 
         // Assert
         Assert.Null(error);
+    }
+
+    //group 42 ("1001"): room 3 on Mondays and room 4 on Wednesdays at 15:00 for 1.5 hours, its teacher replaced on
+    //01.10 (D231)
+    private static GroupRoomSchedule RoomSchedule() =>
+        new(42, "1001", null, [
+                new GroupRoomDayTime(3, new GroupScheduleDayTime(1, new TimeOnly(15, 0), 1.5f, StartDate, null)),
+                new GroupRoomDayTime(4, new GroupScheduleDayTime(3, new TimeOnly(15, 0), 1.5f, StartDate, null))
+            ], [new GroupSchedulePeriod(StartDate, Day(10, 1)), new GroupSchedulePeriod(Day(10, 1), null)],
+            [new GroupSchedulePeriod(StartDate, null)]);
+
+    //group 7 ("1002") in the given room on Mondays at the given time, with a teacher and the given student periods
+    private static GroupRoomSchedule OtherRoomSchedule(int roomId, TimeOnly mondayStartTime,
+        IReadOnlyList<GroupSchedulePeriod> studentPeriods) =>
+        new(7, "1002", null,
+            [new GroupRoomDayTime(roomId, new GroupScheduleDayTime(1, mondayStartTime, 1.5f, Day(9, 1), null))],
+            [new GroupSchedulePeriod(Day(9, 1), null)], studentPeriods);
+
+    //group 7 in room 3, whose students stay until 01.10
+    private static GroupRoomSchedule OtherRoomSchedule(TimeOnly mondayStartTime) =>
+        OtherRoomSchedule(3, mondayStartTime, [new GroupSchedulePeriod(Day(9, 1), Day(10, 1))]);
+
+    private void WithOtherRoomGroup(GroupRoomSchedule schedule)
+    {
+        _repository.Setup(r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync([schedule]);
+    }
+
+    private void WithRoomsAndWeekDays()
+    {
+        _repository.Setup(r => r.GetRooms(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(4, "4"), new LookupItemResponse(3, "3")]);
+        WithWeekDays();
+    }
+
+    //D231: the other groups of the rooms (each room once, the group itself excepted)
+    [Fact]
+    public async Task FindRoomTimesOverlap_NoOverlap_IsNullWithoutLoadingNames()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(new TimeOnly(16, 30)));
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today, [], CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+        _repository.Verify(
+            r => r.GetRoomSchedules(
+                It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 2 && ids.Contains(3) && ids.Contains(4)), 42,
+                It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(r => r.GetRooms(It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(r => r.GetWeekDays(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task FindRoomTimesOverlap_Overlap_IsConflictWithTheNamesOfTheRoomAndTheWeekDay()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(new TimeOnly(16, 0)));
+        WithRoomsAndWeekDays();
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today, [], CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.Equal(nameof(GroupErrors.RoomTimesOverlap), error.Code);
+        Assert.Equal(ErrorType.Conflict, error.Type);
+        Assert.Contains(": ოთახი 3 — ჯგუფი 1002, ორშაბათი 16:00–17:30, 15.09.2026–01.10.2026. ", error.Description,
+            StringComparison.Ordinal);
+    }
+
+    //the teacher's replacement on 01.10 doesn't split the room's overlap in two
+    [Fact]
+    public async Task FindRoomTimesOverlap_ReplacedTeacher_IsOneOverlap()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(3, new TimeOnly(16, 0), [new GroupSchedulePeriod(Day(9, 1), null)]));
+        WithRoomsAndWeekDays();
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today, [], CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.Contains(": ოთახი 3 — ჯგუფი 1002, ორშაბათი 16:00–17:30, 15.09.2026-დან. ", error.Description,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("; ", error.Description, StringComparison.Ordinal);
+    }
+
+    //D203, D212: on 01.10 the overlap with group 7 (15.09–01.10) is over
+    [Fact]
+    public async Task FindRoomTimesOverlap_OverlapThatIsOver_IsNull()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(new TimeOnly(16, 0)));
+
+        // Act
+        Error? error =
+            await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Day(10, 1), [], CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+        _repository.Verify(r => r.GetRooms(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    //as in r06, a group without students takes no room's time
+    [Fact]
+    public async Task FindRoomTimesOverlap_OtherGroupWithoutStudents_IsNull()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(3, new TimeOnly(16, 0), []));
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today, [], CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    //group 7 has room 4 on Mondays, where group 42 has room 3
+    [Fact]
+    public async Task FindRoomTimesOverlap_SameTimeInAnotherRoom_IsNull()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(4, new TimeOnly(16, 0), [new GroupSchedulePeriod(Day(9, 1), null)]));
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today, [], CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    //D185: an order's result replaces the stored schedule of a touched group; the group itself is not compared
+    [Fact]
+    public async Task FindRoomTimesOverlap_ReplacedSchedule_TakesThePlaceOfTheStoredGroup()
+    {
+        // Arrange
+        WithOtherRoomGroup(OtherRoomSchedule(new TimeOnly(16, 0)));
+
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule(), Today,
+            [RoomSchedule(), OtherRoomSchedule(new TimeOnly(16, 30))], CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    //a group without a schedule has no room to check
+    [Fact]
+    public async Task FindRoomTimesOverlap_NoSchedule_QueriesNothing()
+    {
+        // Act
+        Error? error = await _repository.Object.FindRoomTimesOverlap(RoomSchedule() with { DayTimes = [] }, Today, [],
+            CancellationToken.None);
+
+        // Assert
+        Assert.Null(error);
+        _repository.Verify(
+            r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+                It.IsAny<CancellationToken>()), Times.Never);
     }
 }

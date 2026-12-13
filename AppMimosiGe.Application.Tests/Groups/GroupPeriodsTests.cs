@@ -33,6 +33,29 @@ public sealed class GroupPeriodsTests
                 end2 is null ? null : Day(end2.Value)));
     }
 
+    //D232: September 2026 starts on a Tuesday, so 7, 14 and 21 are Mondays and 13 is a Sunday
+    [Theory]
+    //[7, 8) is Monday itself
+    [InlineData(7, 8, 1, true)]
+    //[8, 14): Tuesday to Sunday, no Monday
+    [InlineData(8, 14, 1, false)]
+    //[8, 15) reaches Monday 14
+    [InlineData(8, 15, 1, true)]
+    //[8, 14) contains Sunday 13
+    [InlineData(8, 14, 7, true)]
+    //[14, 14) is empty
+    [InlineData(14, 14, 1, false)]
+    //[15, ∞) has every week day
+    [InlineData(15, null, 1, true)]
+    //[1, 2) is Tuesday 1 only
+    [InlineData(1, 2, 2, true)]
+    [InlineData(1, 2, 3, false)]
+    public void ContainsWeekDay_FindsTheWeekDayInTheHalfOpenPeriod(int start, int? end, int weekDayId, bool expected)
+    {
+        Assert.Equal(expected,
+            GroupPeriods.ContainsWeekDay(Day(start), end is null ? null : Day(end.Value), weekDayId));
+    }
+
     // only the days count, not the time of day
     [Fact]
     public void Overlap_IgnoresTimeOfDay()

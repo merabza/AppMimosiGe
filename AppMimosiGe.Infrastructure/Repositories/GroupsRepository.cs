@@ -214,6 +214,20 @@ public sealed class GroupsRepository(IMimosiGeDbContext context) : IGroupsReposi
             .ToListAsync(cancellationToken);
     }
 
+    public Task<List<GroupRoomSchedule>> GetRoomSchedules(IReadOnlyCollection<int> roomIds, int exceptGrpId,
+        CancellationToken cancellationToken = default)
+    {
+        return context.Groups.AsNoTracking()
+            .Where(g => g.GrpId != exceptGrpId && g.GroupDayTimePlaces.Any(d => roomIds.Contains(d.RoomId))).Select(g =>
+                new GroupRoomSchedule(g.GrpId, g.GroupCode, g.VoidDate,
+                    g.GroupDayTimePlaces.Where(d => roomIds.Contains(d.RoomId)).Select(d => new GroupRoomDayTime(
+                        d.RoomId, new GroupScheduleDayTime(d.WeekDayId, d.LessonStartTime.LstTime, d.HoursCount,
+                            d.StartDate, d.EndDate))).ToList(),
+                    g.GroupsByTeachers.Select(t => new GroupSchedulePeriod(t.StartDate, t.EndDate)).ToList(),
+                    g.GroupsByStudents.Select(s => new GroupSchedulePeriod(s.StartDate, s.EndDate)).ToList()))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Dictionary<int, string>> GetStudentContractNames(IReadOnlyCollection<int> scIds,
         CancellationToken cancellationToken = default)
     {

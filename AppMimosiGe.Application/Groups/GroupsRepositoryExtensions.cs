@@ -110,6 +110,45 @@ public static class GroupsRepositoryExtensions
             cancellationToken));
     }
 
+    /// <summary>
+    ///     ოთახების დროების შემოწმება შენახვამდე (რეპორტი r06, D231): ჯგუფის ოთახების განრიგი შენახვის შემდეგ ამ ოთახების
+    ///     სხვა ჯგუფებს ედრება, მხოლოდ იმ დღეებში, როცა ორივე ჯგუფს მასწავლებელიც ჰყავს და მოსწავლეც. fromDate-მდე
+    ///     დასრულებული გადაფარვა არ ითვლება (რედაქტორში დღეს, D203; ბრძანებებში გადასვლის დღე, D212). replacedSchedules:
+    ///     ბრძანების სხვა შეხებული ჯგუფების სამიზნე მდგომარეობა (D185). აბრუნებს შეცდომას გადაფარვების აღწერებით, ან
+    ///     null-ს, თუ გადაფარვა არ არის
+    /// </summary>
+    public static async Task<Error?> FindRoomTimesOverlap(this IGroupsRepository repository,
+        GroupRoomSchedule schedule, DateTime fromDate, IReadOnlyCollection<GroupRoomSchedule> replacedSchedules,
+        CancellationToken cancellationToken)
+    {
+        int[] roomIds = [.. schedule.DayTimes.Select(x => x.RoomId).Distinct()];
+        if (roomIds.Length == 0)
+        {
+            return null;
+        }
+
+        List<GroupRoomSchedule> otherRoomSchedules =
+            await repository.GetRoomSchedules(roomIds, schedule.GrpId, cancellationToken);
+        List<GroupSchedule> otherSchedules =
+            [.. Replace(otherRoomSchedules, replacedSchedules, s => s.GrpId).SelectMany(s => s.ToSchedules())];
+        List<GroupScheduleOverlap> overlaps =
+        [
+            .. schedule.ToSchedules().SelectMany(s => GroupScheduleOverlapsRule.Find(s, otherSchedules, fromDate))
+                .OrderBy(o => o.FromDate).ThenBy(o => o.OtherGroupCode, StringComparer.Ordinal)
+                .ThenBy(o => o.WeekDayId).ThenBy(o => o.OtherStartTime).ThenBy(o => o.ContractId)
+        ];
+        if (overlaps.Count == 0)
+        {
+            return null;
+        }
+
+        //ოთახების სახელები ციფრებია, ამიტომ აღწერაში „ოთახი 3“
+        Dictionary<int, string> roomNames =
+            (await repository.GetRooms(cancellationToken)).ToDictionary(x => x.Id, x => $"ოთახი {x.Name}");
+        return GroupErrors.RoomTimesOverlap(await DescribeOverlaps(repository, overlaps, roomNames,
+            cancellationToken));
+    }
+
     //ჯგუფის მასწავლებლების ან მოსწავლეების კონტრაქტები, თითო ერთხელ
     private static int[] ContractIds(GroupSchedule schedule)
     {
@@ -120,9 +159,15 @@ public static class GroupsRepositoryExtensions
     private static List<GroupSchedule> Replace(IEnumerable<GroupSchedule> schedules,
         IReadOnlyCollection<GroupSchedule> replacedSchedules)
     {
+        return Replace(schedules, replacedSchedules, s => s.GrpId);
+    }
+
+    private static List<T> Replace<T>(IEnumerable<T> schedules, IReadOnlyCollection<T> replacedSchedules,
+        Func<T, int> grpId)
+    {
         return
         [
-            .. schedules.Where(s => replacedSchedules.All(r => r.GrpId != s.GrpId)), .. replacedSchedules
+            .. schedules.Where(s => replacedSchedules.All(r => grpId(r) != grpId(s))), .. replacedSchedules
         ];
     }
 

@@ -102,6 +102,8 @@ public sealed class GroupOrderHandlersTests
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _groupsRepository.Setup(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _groupsRepository.Setup(r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _groupsRepository
             .Setup(r => r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
@@ -527,27 +529,47 @@ public sealed class GroupOrderHandlersTests
         VerifySaved(Times.Never());
     }
 
-    //მასწავლებელი 5 ჯგუფ 7-ში ორშაბათს 15:30–17:00 ასწავლის 01.09-იდან end-მდე
-    private void WithOtherGroupOfTeacher5(DateTime end)
+    //მასწავლებელი 5 ჯგუფ 7-ში კვირის weekDayId დღეს (ნაგულისხმევად ორშაბათს) 15:30–17:00 ასწავლის 01.09-იდან end-მდე
+    private void WithOtherGroupOfTeacher5(DateTime end, int weekDayId = 1)
     {
         _groupsRepository.Setup(r => r.GetTeacherSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([
             new GroupSchedule(7, "1002", null, [new GroupScheduleMember(5, Day(9, 1), null)],
-                [new GroupScheduleDayTime(1, new TimeOnly(15, 30), 1.5f, Day(9, 1), end)],
+                [new GroupScheduleDayTime(weekDayId, new TimeOnly(15, 30), 1.5f, Day(9, 1), end)],
                 [new GroupSchedulePeriod(Day(9, 1), null)])
         ]);
     }
 
-    //D212: ბრძანებების რეჟიმში გადაფარვა, რომლის დღეები გადასვლის დღესაც ეხება, ბლოკავს, თუნდაც დღემდე დასრულდა
+    //D212, D232: ბრძანებების რეჟიმში გადაფარვა, რომლის ბოლო გაკვეთილი გადასვლის დღეს (სამშაბათი 24.11) იყო, ბლოკავს,
+    //თუმცა დღემდე (25.11) დასრულდა. ჯგუფ 5-ს ("603") სამშაბათის 2 საათი აქვს 01.09-იდან, მასწავლებელი 5
     [Fact]
     public async Task Create_TeacherOverlapEndedAfterTheTransitionDay_IsRefused()
+    {
+        SeedGroup(InitialGroupOrder(5, "603", studentContractIds: [22]) with
+        {
+            DayTimePlaces = [new GroupOrderDayTimePlaceLine(52, 2, 4, 2f, 1, Day(9, 1))]
+        });
+        WithOtherGroupOfTeacher5(Day(11, 25), 2);
+        _groupsRepository.Setup(r => r.GetWeekDays(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(1, "ორშაბათი"), new LookupItemResponse(2, "სამშაბათი")]);
+
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 5, Day(12, 1), Student(21)));
+
+        Assert.Equal(nameof(GroupErrors.TeacherTimesOverlap), result.Error.Code);
+        VerifySaved(Times.Never());
+    }
+
+    //D232: ორშაბათის ის გაკვეთილი 25.11-ს სრულდება, მაგრამ მის დღეებში გადასვლის დღიდან (სამშაბათი 24.11) ორშაბათი
+    //აღარ არის: ბოლოს ორივე გაკვეთილი 23.11-ს ემთხვეოდა
+    [Fact]
+    public async Task Create_TeacherOverlapWithoutALessonFromTheTransitionDay_IsSaved()
     {
         WithOtherGroupOfTeacher5(Day(11, 25));
 
         Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21)));
 
-        Assert.Equal(nameof(GroupErrors.TeacherTimesOverlap), result.Error.Code);
-        VerifySaved(Times.Never());
+        Assert.True(result.IsSuccess);
+        VerifySaved(Times.Once());
     }
 
     //D212: გადასვლის დღემდე დასრულებული ისტორია არ ბლოკავს
@@ -562,12 +584,39 @@ public sealed class GroupOrderHandlersTests
         VerifySaved(Times.Once());
     }
 
+    //D231: ჯგუფ 3-ის ოთახი 1 ორშაბათს 15:00–17:00 უკვე დაკავებულია, ჯგუფი 4 კი იმავე ოთახშია იმავე დროს
+    [Fact]
+    public async Task Create_RoomTakenByAnotherGroupAtTheSameTime_IsRefused()
+    {
+        SeedGroup(InitialGroupOrder(4, "602", 6, studentContractIds: [22]));
+        _groupsRepository.Setup(r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), 4,
+            It.IsAny<CancellationToken>())).ReturnsAsync([
+            new GroupRoomSchedule(3, "601", null,
+                [new GroupRoomDayTime(1, new GroupScheduleDayTime(1, new TimeOnly(15, 0), 2f, Day(9, 1), null))],
+                [new GroupSchedulePeriod(Day(9, 1), null)], [new GroupSchedulePeriod(Day(9, 1), null)])
+        ]);
+        _groupsRepository.Setup(r => r.GetRooms(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(1, "1")]);
+        _groupsRepository.Setup(r => r.GetWeekDays(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(1, "ორშაბათი")]);
+
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 4, Day(12, 1), Student(21)));
+
+        Assert.Equal(nameof(GroupErrors.RoomTimesOverlap), result.Error.Code);
+        Assert.Contains("ოთახი 1 — ჯგუფი 601, ორშაბათი 15:00–17:00", result.Error.Description,
+            StringComparison.Ordinal);
+        VerifySaved(Times.Never());
+    }
+
     //D178, D179: შეხებული ჯგუფები ერთმანეთს სამიზნე მდგომარეობით ედრება. ბაზაში მოსწავლე 20 ჯგუფ 3-ში ჯერ ისევ არის
-    //იმავე დროს, როცა ჯგუფ 4-ში იწყებს, გადაყვანის შემდეგ კი იქ 01.12-ს სრულდება
+    //იმავე დროს, როცა ჯგუფ 4-ში იწყებს, გადაყვანის შემდეგ კი იქ 01.12-ს სრულდება. ჯგუფი 4 სხვა ოთახშია (D231)
     [Fact]
     public async Task Create_Transfer_ComparesTheTouchedGroupsByTheirTargetState()
     {
-        SeedGroup(InitialGroupOrder(4, "602", 6, studentContractIds: [22]));
+        SeedGroup(InitialGroupOrder(4, "602", 6, studentContractIds: [22]) with
+        {
+            DayTimePlaces = [new GroupOrderDayTimePlaceLine(42, 1, 4, 2f, 2, Day(9, 1))]
+        });
         _groupsRepository.Setup(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), 4,
             It.IsAny<CancellationToken>())).ReturnsAsync([
             new GroupSchedule(3, "601", null, [new GroupScheduleMember(20, Day(9, 1), null)],

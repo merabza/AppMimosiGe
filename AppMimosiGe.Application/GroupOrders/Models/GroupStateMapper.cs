@@ -114,6 +114,20 @@ public static class GroupStateMapper
     }
 
     /// <summary>
+    ///     ჯგუფი ოთახების დროების შესამოწმებლად (D231): განრიგის სტრიქონები ოთახებით, მასწავლებლებისა და მოსწავლეების
+    ///     პერიოდები
+    /// </summary>
+    public static GroupRoomSchedule ToRoomSchedule(int grpId, GroupState state,
+        IReadOnlyDictionary<int, TimeOnly> lessonStartTimes)
+    {
+        return new GroupRoomSchedule(grpId, state.Fields.GroupCode, state.VoidDate, [
+            .. state.DayTimePlaces.Select(x => new GroupRoomDayTime(x.RoomId, new GroupScheduleDayTime(x.WeekDayId,
+                lessonStartTimes[x.LessonStartTimeId], x.HoursCount, x.StartDate, x.EndDate)))
+        ], [.. state.Teachers.Select(x => new GroupSchedulePeriod(x.StartDate, x.EndDate))],
+            [.. state.Students.Select(x => new GroupSchedulePeriod(x.StartDate, x.EndDate))]);
+    }
+
+    /// <summary>
     ///     გაკვეთილების გენერატორის შემავალი მონაცემები ჩაწერის შემდეგ (შეცდომიანი გაკვეთილები, D177): ჯგუფის შენახული
     ///     გაკვეთილები (current) და state-ის სტრიქონები. მოსწავლის სტრიქონი ბაზის სტრიქონს ხაზით ედრება
     ///     (gbsIdsByLineId: GroupOrderStudentId -> GbsId), როგორც მას ჩაწერა შეინარჩუნებს; ახალ სტრიქონს Id 0 აქვს

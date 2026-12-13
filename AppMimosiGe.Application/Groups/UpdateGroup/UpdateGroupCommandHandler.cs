@@ -97,6 +97,14 @@ public sealed class UpdateGroupCommandHandler(
             return Result.Failure(studentTimesOverlap);
         }
 
+        //ოთახში სხვა ჯგუფთან დროების გადაფარვა დღეს ან მომავალში არ იქნება (რეპორტი r06, D231, D203), არც უკვე არსებული
+        Error? roomTimesOverlap = await repository.FindRoomTimesOverlap(
+            GroupMapper.ToRoomSchedule(group.GrpId, request, lessonStartTimes), today, [], cancellationToken);
+        if (roomTimesOverlap is not null)
+        {
+            return Result.Failure(roomTimesOverlap);
+        }
+
         //ცვლილება შეცდომიან გაკვეთილებს არ ქმნის (რეპორტი r13, D177): შეტანილი მონაცემის მქონე გაკვეთილი ან მოსწავლე
         //ზედმეტი არ ხდება. Access ამას არ ამოწმებდა და გენერატორი შეცდომებს 11 და 14 წერდა
         IReadOnlyList<ErroneousLessonStudent> newErrors = await GroupLessonsGeneration.FindNewLessonErrors(

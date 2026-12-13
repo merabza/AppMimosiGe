@@ -130,10 +130,12 @@ public sealed class GroupOrdersSwitchChecksTests
             violation.Rule);
     }
 
-    //D212: D0-მდე დასრულებული გადაფარვა არ ბლოკავს, დღეს გაგრძელებული კი ბლოკავს
+    //D212, D232: D0-მდე (ხუთშაბათი 01.10) დასრულებული გადაფარვა არ ბლოკავს, არც ის, რომელსაც D0-დან ორშაბათი აღარ
+    //აქვს (05.10 სრულდება); ორშაბათს 05.10 გაგრძელებული კი ბლოკავს
     [Theory]
     [InlineData(10, 1, false)]
-    [InlineData(10, 2, true)]
+    [InlineData(10, 5, false)]
+    [InlineData(10, 6, true)]
     public void TimesOverlaps_OverlapEndingAroundD0_BlocksOnlyIfItReachesD0(int endMonth, int endDay, bool blocks)
     {
         Dictionary<int, GroupState> groups = new()

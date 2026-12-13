@@ -50,15 +50,18 @@ public sealed class CloseAcademicYearGroupsByOrdersTests : IDisposable
     private readonly GroupOrdersSettings _settings = new();
     private readonly TimeProvider _timeProvider = TimeProvider(Now);
 
-    //ჯგუფ 3-ის მასწავლებელიც 6-ია, ამიტომ მისი გაკვეთილი ოთხშაბათსაა: მას ჯგუფ 2-ის დრო არ ეფარება
+    //ჯგუფ 3-ის მასწავლებელიც 6-ია, ამიტომ მისი გაკვეთილი ოთხშაბათსაა: მას ჯგუფ 2-ის დრო არ ეფარება. ჯგუფი 2 სხვა
+    //ოთახშია, რომ ჯგუფ 1-ის ოთახს არ ფარავდეს (D231)
     public CloseAcademicYearGroupsByOrdersTests()
     {
         _currentUser.Setup(u => u.Name).Returns("admin");
         Group inactive = StoredGroup(3, "607", teacherContractId: 6);
         inactive.GroupsByTeachers.Single().EndDate = Day(11, 10);
         inactive.GroupDayTimePlaces.Single().WeekDayId = 3;
+        Group secondRoom = StoredGroup(2, "606", teacherContractId: 6);
+        secondRoom.GroupDayTimePlaces.Single().RoomId = 2;
         using MimosiGeDbContext context = NewContext();
-        Seed(context, StoredGroup(1, "605"), StoredGroup(2, "606", teacherContractId: 6), inactive);
+        Seed(context, StoredGroup(1, "605"), secondRoom, inactive);
         _services = Services();
     }
 

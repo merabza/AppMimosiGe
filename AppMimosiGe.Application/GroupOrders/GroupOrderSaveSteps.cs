@@ -278,8 +278,8 @@ internal sealed class GroupOrderSaveSteps(
         return GroupOrderFormulasRule.ToError(violations, v => v.Describe(studentNames[v.Row.StudentContractId]));
     }
 
-    //D178, D179: შეხებული ჯგუფები ერთმანეთსაც ედრება, მათი ბაზის განრიგის ნაცვლად სამიზნე მდგომარეობით. ჯერ
-    //მასწავლებლები, მერე მოსწავლეები, როგორც რედაქტორში. გადასვლის დღემდე დასრულებული გადაფარვა არ ბლოკავს (D212)
+    //D178, D179, D231: შეხებული ჯგუფები ერთმანეთსაც ედრება, მათი ბაზის განრიგის ნაცვლად სამიზნე მდგომარეობით. ჯერ
+    //მასწავლებლები, მერე მოსწავლეები, ბოლოს ოთახები, როგორც რედაქტორში. გადასვლის დღემდე დასრულებული გადაფარვა არ ბლოკავს (D212)
     private async Task<Error?> FindTimesOverlap(IReadOnlyDictionary<int, GroupState> states,
         IReadOnlyDictionary<int, TimeOnly> lessonStartTimes, DateTime transitionDate,
         CancellationToken cancellationToken)
@@ -300,6 +300,18 @@ internal sealed class GroupOrderSaveSteps(
         foreach (GroupSchedule schedule in studentSchedules)
         {
             if (await groupsRepository.FindStudentTimesOverlap(schedule, transitionDate, studentSchedules,
+                    cancellationToken) is { } error)
+            {
+                return error;
+            }
+        }
+
+        //ოთახები (რეპორტი r06, D231)
+        List<GroupRoomSchedule> roomSchedules =
+            [.. states.Select(s => GroupStateMapper.ToRoomSchedule(s.Key, s.Value, lessonStartTimes))];
+        foreach (GroupRoomSchedule schedule in roomSchedules)
+        {
+            if (await groupsRepository.FindRoomTimesOverlap(schedule, transitionDate, roomSchedules,
                     cancellationToken) is { } error)
             {
                 return error;

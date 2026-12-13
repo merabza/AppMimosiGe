@@ -55,10 +55,12 @@ public sealed class GroupHandlersTests
         WithSavedGroup(SavedGroup());
         _repository.Setup(r => r.GetLessonStartTimesById(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<int, TimeOnly> { [17] = new(15, 0) });
-        //by default the teachers teach and the students learn in no other group
+        //by default the teachers teach, the students learn and the rooms are used in no other group
         _repository.Setup(r => r.GetTeacherSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetStudentSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         _repository.Setup(r =>
@@ -852,6 +854,63 @@ public sealed class GroupHandlersTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(3, Assert.Single(group.GroupDayTimePlaces).WeekDayId);
+        VerifySaved(Times.Once());
+    }
+
+    //group 9 ("1004") has lessons in room 2 on Mondays 15:30–17:00 since 01.09 with a teacher and students (D231)
+    private void WithOtherGroupInRoom2()
+    {
+        var september1 = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        _repository.Setup(r => r.GetRoomSchedules(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync([
+            new GroupRoomSchedule(9, "1004", null,
+                [new GroupRoomDayTime(2, new GroupScheduleDayTime(1, new TimeOnly(15, 30), 1.5f, september1, null))],
+                [new GroupSchedulePeriod(september1, null)], [new GroupSchedulePeriod(september1, null)])
+        ]);
+        _repository.Setup(r => r.GetRooms(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(2, "2")]);
+        _repository.Setup(r => r.GetWeekDays(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new LookupItemResponse(1, "ორშაბათი")]);
+    }
+
+    //D231: the new group's room 2 is taken by group 9 on Mondays at that time
+    [Fact]
+    public async Task Create_RoomTakenByAnotherGroup_IsConflict()
+    {
+        WithOtherGroupInRoom2();
+
+        Result<int> result = await CreateHandler().Handle(new CreateGroupCommand(ValidRequest()),
+            CancellationToken.None);
+
+        Assert.Equal(nameof(GroupErrors.RoomTimesOverlap), result.Error.Code);
+        Assert.Contains(": ოთახი 2 — ჯგუფი 1004, ორშაბათი 15:30–17:00, 15.09.2026-დან. ", result.Error.Description,
+            StringComparison.Ordinal);
+        _repository.Verify(
+            r => r.GetRoomSchedules(It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 1 && ids.Contains(2)), 0,
+                It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(r => r.Add(It.IsAny<Group>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
+    //D231: in another room at the same time the group is saved
+    [Fact]
+    public async Task Update_RoomTakenByAnotherGroup_IsConflictAndAnotherRoomIsSaved()
+    {
+        Group group = ExistingGroup();
+        WithExistingGroup(group);
+        WithOtherGroupInRoom2();
+        UpdateGroupCommandHandler handler = UpdateHandler(new DateTimeOffset(2026, 9, 14, 10, 0, 0, TimeSpan.Zero));
+
+        Result refused = await handler.Handle(new UpdateGroupCommand(42,
+            ValidRequest(teachers: [Teacher(100)], students: [Student(200), Student(201, 21)],
+                dayTimePlaces: [DayTimePlace(300)])), CancellationToken.None);
+        Result saved = await handler.Handle(new UpdateGroupCommand(42,
+            ValidRequest(teachers: [Teacher(100)], students: [Student(200), Student(201, 21)],
+                dayTimePlaces: [DayTimePlace(300, roomId: 3)])), CancellationToken.None);
+
+        Assert.Equal(nameof(GroupErrors.RoomTimesOverlap), refused.Error.Code);
+        Assert.True(saved.IsSuccess);
+        Assert.Equal(3, Assert.Single(group.GroupDayTimePlaces).RoomId);
         VerifySaved(Times.Once());
     }
 
