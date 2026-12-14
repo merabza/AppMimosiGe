@@ -29,6 +29,11 @@ public sealed class GroupErrorsTests
 
     private const string StudentTimesOverlapEnd = ". შეასწორეთ მოსწავლეების ან განრიგის თარიღები, დრო ან კვირის დღე";
 
+    private const string RoomTimesOverlapStart =
+        "ჯგუფი არ შეინახება: მის ოთახში იმავე დროს სხვა ჯგუფსაც აქვს გაკვეთილი (რეპორტი „ოთახების გადაფარვა\"): ";
+
+    private const string RoomTimesOverlapEnd = ". შეასწორეთ განრიგის ოთახი, თარიღები, დრო ან კვირის დღე";
+
     //every error property of the group editor with its type and the exact text the user sees
     public static readonly TheoryData<Error, ErrorType, string> FixedErrors = new()
     {
@@ -241,5 +246,26 @@ public sealed class GroupErrorsTests
         Assert.Equal(
             StudentTimesOverlapStart + string.Join("; ", Enumerable.Range(1, 10).Select(i => $"o{i}")) +
             " და სხვა, სულ 11" + StudentTimesOverlapEnd, error.Description);
+    }
+
+    //D231: the same list with the rooms' text
+    [Fact]
+    public void RoomTimesOverlap_ListsTheOverlaps()
+    {
+        Error error = GroupErrors.RoomTimesOverlap(["first", "second"]);
+
+        Assert.Equal(nameof(GroupErrors.RoomTimesOverlap), error.Code);
+        Assert.Equal(ErrorType.Conflict, error.Type);
+        Assert.Equal(RoomTimesOverlapStart + "first; second" + RoomTimesOverlapEnd, error.Description);
+    }
+
+    [Fact]
+    public void RoomTimesOverlap_MoreThanTenOverlaps_ListsTheFirstTenAndTheCount()
+    {
+        Error error = GroupErrors.RoomTimesOverlap([.. Enumerable.Range(1, 13).Select(i => $"o{i}")]);
+
+        Assert.Equal(
+            RoomTimesOverlapStart + string.Join("; ", Enumerable.Range(1, 10).Select(i => $"o{i}")) +
+            " და სხვა, სულ 13" + RoomTimesOverlapEnd, error.Description);
     }
 }

@@ -131,12 +131,8 @@ public static class GroupsRepositoryExtensions
             await repository.GetRoomSchedules(roomIds, schedule.GrpId, cancellationToken);
         List<GroupSchedule> otherSchedules =
             [.. Replace(otherRoomSchedules, replacedSchedules, s => s.GrpId).SelectMany(s => s.ToSchedules())];
-        List<GroupScheduleOverlap> overlaps =
-        [
-            .. schedule.ToSchedules().SelectMany(s => GroupScheduleOverlapsRule.Find(s, otherSchedules, fromDate))
-                .OrderBy(o => o.FromDate).ThenBy(o => o.OtherGroupCode, StringComparer.Ordinal)
-                .ThenBy(o => o.WeekDayId).ThenBy(o => o.OtherStartTime).ThenBy(o => o.ContractId)
-        ];
+        IReadOnlyList<GroupScheduleOverlap> overlaps =
+            GroupScheduleOverlapsRule.Find(schedule.ToSchedules(), otherSchedules, fromDate);
         if (overlaps.Count == 0)
         {
             return null;

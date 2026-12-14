@@ -56,6 +56,13 @@ public sealed class GroupPeriodsTests
             GroupPeriods.ContainsWeekDay(Day(start), end is null ? null : Day(end.Value), weekDayId));
     }
 
+    //D232: only the days count: Monday 14 is the end day even when the end has a time of day
+    [Fact]
+    public void ContainsWeekDay_IgnoresTimeOfDay()
+    {
+        Assert.False(GroupPeriods.ContainsWeekDay(Day(8).AddHours(12), Day(14).AddHours(6), 1));
+    }
+
     // only the days count, not the time of day
     [Fact]
     public void Overlap_IgnoresTimeOfDay()

@@ -29,9 +29,31 @@ public static class GroupScheduleOverlapsRule
     public static IReadOnlyList<GroupScheduleOverlap> Find(GroupSchedule schedule,
         IEnumerable<GroupSchedule> otherSchedules, DateTime today)
     {
+        return Find([schedule], otherSchedules, today);
+    }
+
+    /// <summary>
+    ///     იგივე ერთი ჯგუფის რამდენიმე schedule-ისთვის, ერთი რიგით: ოთახების შემოწმებისას ჯგუფის თითო ოთახს თავისი
+    ///     GroupSchedule აქვს (GroupRoomSchedule.ToSchedules, D231)
+    /// </summary>
+    public static IReadOnlyList<GroupScheduleOverlap> Find(IEnumerable<GroupSchedule> schedules,
+        IEnumerable<GroupSchedule> otherSchedules, DateTime today)
+    {
+        List<GroupSchedule> others = [.. otherSchedules];
+        return
+        [
+            .. schedules.SelectMany(schedule => Overlaps(schedule, others)).Where(o => HasLessonFrom(o, today))
+                .OrderBy(o => o.FromDate).ThenBy(o => o.OtherGroupCode, StringComparer.Ordinal)
+                .ThenBy(o => o.WeekDayId).ThenBy(o => o.OtherStartTime).ThenBy(o => o.ContractId)
+        ];
+    }
+
+    //schedule-ის ყველა გადაფარვა სხვა ჯგუფებთან, დღეების შეუმოწმებლად
+    private static List<GroupScheduleOverlap> Overlaps(GroupSchedule schedule, List<GroupSchedule> others)
+    {
         List<Occupancy> own = [.. Occupancies(schedule)];
         List<GroupScheduleOverlap> overlaps = [];
-        foreach (GroupSchedule other in otherSchedules.Where(g => g.GrpId != schedule.GrpId))
+        foreach (GroupSchedule other in others.Where(g => g.GrpId != schedule.GrpId))
         {
             foreach (Occupancy theirs in Occupancies(other))
             {
@@ -44,31 +66,25 @@ public static class GroupScheduleOverlapsRule
             }
         }
 
-        return
-        [
-            .. overlaps.Where(o => HasLessonFrom(o, today)).OrderBy(o => o.FromDate)
-                .ThenBy(o => o.OtherGroupCode, StringComparer.Ordinal).ThenBy(o => o.WeekDayId)
-                .ThenBy(o => o.OtherStartTime).ThenBy(o => o.ContractId)
-        ];
+        return overlaps;
     }
 
     //გადაფარვის დღეებიდან [FromDate, ToDate) ერთი მაინც today-ა ან მის შემდეგაა (D203) და მისი კვირის დღეა, ანუ ამ
     //დღეს ორივე გაკვეთილია (D232)
     private static bool HasLessonFrom(GroupScheduleOverlap overlap, DateTime today)
     {
-        DateTime fromDate = overlap.FromDate > today ? overlap.FromDate : today;
-        return GroupPeriods.ContainsWeekDay(fromDate, overlap.ToDate, overlap.WeekDayId);
+        DateTime[] fromDates = [overlap.FromDate, today];
+        return GroupPeriods.ContainsWeekDay(fromDates.Max(), overlap.ToDate, overlap.WeekDayId);
     }
 
-    //წევრის (მასწავლებლის ან მოსწავლის) სტრიქონი × განრიგის სტრიქონი × მეორე მხარის უწყვეტი პერიოდი, თუ მათ საერთო
-    //დღე აქვთ (D201). მეორე მხარის წყვეტა წევრის გაკვეთილს, და მასთან გადაფარვასაც, ორ მონაკვეთად ყოფს
+    //წევრის (მასწავლებლის ან მოსწავლის) სტრიქონი × განრიგის სტრიქონი × მეორე მხარის უწყვეტი პერიოდი (D201). მეორე
+    //მხარის წყვეტა წევრის გაკვეთილს, და მასთან გადაფარვასაც, ორ მონაკვეთად ყოფს. საერთო დღის არმქონე ერთობლიობა
+    //გადაფარვას არ იძლევა: მისი გადაფარვის დღეები ცარიელია და მათში კვირის დღე არ ხვდება (D232)
     private static IEnumerable<Occupancy> Occupancies(GroupSchedule schedule)
     {
         List<GroupSchedulePeriod> otherSide = Union(schedule.OtherSidePeriods);
-        return schedule.Members
-            .SelectMany(member => schedule.DayTimes.SelectMany(dayTime =>
-                otherSide.Select(period => CreateOccupancy(member, dayTime, period, schedule.VoidDate))))
-            .Where(o => o.EndDate is null || o.StartDate < o.EndDate);
+        return schedule.Members.SelectMany(member => schedule.DayTimes.SelectMany(dayTime =>
+            otherSide.Select(period => CreateOccupancy(member, dayTime, period, schedule.VoidDate))));
     }
 
     //დღეები [StartDate, EndDate), როცა წევრის და განრიგის სტრიქონი ორივე მოქმედებს, ჯგუფს მეორე მხარე ჰყავს და
@@ -110,7 +126,8 @@ public static class GroupScheduleOverlapsRule
             return null;
         }
 
-        return end1 > end2 ? end1 : end2;
+        DateTime[] ends = [end1.Value, end2.Value];
+        return ends.Max();
     }
 
     //დღეები, როცა ორივე გაკვეთილი განრიგშია: გვიანი დაწყებიდან ადრეულ დასრულებამდე

@@ -48,6 +48,28 @@ public sealed class GroupStateMapperTests
         Assert.Equal([new GroupDayTimePlaceRow(44, 1, 4, 2f, 1, Day(9, 1), null)], state.DayTimePlaces);
     }
 
+    //განრიგის სტრიქონები დაწყების დღით, ერთ დღეს დაწყებულები Id-ით: ორშაბათისა და ოთხშაბათის 01.09-იანი სტრიქონები
+    //უფრო ადრეა, ვიდრე 01.10-იანი
+    [Fact]
+    public void ToState_OrdersTheScheduleRowsByStartThenId()
+    {
+        Group group = GroupOrdersModeTestData.StoredGroup(4, "605");
+        group.GroupDayTimePlaces.Add(new GroupDayTimePlace
+        {
+            GdtpId = 40, GroupId = 4, WeekDayId = 5, LessonStartTimeId = 4, HoursCount = 1f, RoomId = 3,
+            StartDate = Day(10, 1)
+        });
+        group.GroupDayTimePlaces.Add(new GroupDayTimePlace
+        {
+            GdtpId = 43, GroupId = 4, WeekDayId = 3, LessonStartTimeId = 4, HoursCount = 1.5f, RoomId = 2,
+            StartDate = Day(9, 1)
+        });
+
+        GroupState state = GroupStateMapper.ToState(group);
+
+        Assert.Equal([43, 44, 40], state.DayTimePlaces.Select(d => d.LineId));
+    }
+
     [Fact]
     public void ToGroupRequest_HasTheFieldsAndEveryRow()
     {
@@ -92,6 +114,26 @@ public sealed class GroupStateMapperTests
 
         Assert.Equal([20, 21], schedule.Members.Select(m => m.ContractId));
         Assert.Equal(new GroupSchedulePeriod(Day(9, 1), Day(11, 1)), Assert.Single(schedule.OtherSidePeriods));
+    }
+
+    //D231: ოთახების შემოწმებისას განრიგის სტრიქონი თავისი ოთახით მოდის, მასწავლებლები და მოსწავლეები კი პერიოდებად
+    [Fact]
+    public void ToRoomSchedule_HasTheRowsWithTheirRoomsAndTheTeacherAndStudentPeriods()
+    {
+        GroupState group = Group() with
+        {
+            DayTimePlaces = [new GroupDayTimePlaceRow(44, 3, 4, 1.5f, 5, Day(9, 8), Day(12, 1))]
+        };
+
+        GroupRoomSchedule schedule = GroupStateMapper.ToRoomSchedule(3, group, LessonStartTimes);
+
+        Assert.Equal((3, "601", Day(12, 15)), (schedule.GrpId, schedule.GroupCode, schedule.VoidDate!.Value));
+        Assert.Equal(
+            new GroupRoomDayTime(5, new GroupScheduleDayTime(3, new TimeOnly(15, 0), 1.5f, Day(9, 8), Day(12, 1))),
+            Assert.Single(schedule.DayTimes));
+        Assert.Equal(new GroupSchedulePeriod(Day(9, 1), Day(11, 1)), Assert.Single(schedule.TeacherPeriods));
+        Assert.Equal([new GroupSchedulePeriod(Day(9, 1), null), new GroupSchedulePeriod(Day(10, 1), null)],
+            schedule.StudentPeriods);
     }
 
     //D177: არსებული სტრიქონი ბაზის Id-ს ხაზით ინარჩუნებს, ახალს Id 0 აქვს; გაკვეთილები შენახულიდან მოდის

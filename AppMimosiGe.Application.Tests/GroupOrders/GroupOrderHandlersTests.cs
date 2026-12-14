@@ -1055,4 +1055,239 @@ public sealed class GroupOrderHandlersTests
         _repository.Verify(r => r.RemoveOrder(It.IsAny<GroupOrder>()), Times.Never);
         VerifySaved(Times.Never());
     }
+
+    //ჯგუფ 3-ის დასწრებიანი გაკვეთილი მოსწავლე 20-ის სტრიქონით (Id 330)
+    private void AddAttendedLesson(int lessonId, DateTime lessonDt)
+    {
+        var lesson = new Lesson
+        {
+            Id = lessonId,
+            GroupId = 3,
+            LessonDt = lessonDt,
+            TeacherContractId = 5,
+            SalarySchemaId = 8,
+            FourWeekHours = 8,
+            TeoMinDate = lessonDt,
+            TeoMaxDate = lessonDt
+        };
+        lesson.LessonsByStudents.Add(new LessonByStudent
+        {
+            Id = lessonId * 10,
+            LessonId = lessonId,
+            StudentContractId = 20,
+            GroupByStudentId = 330,
+            HoursCount = 2,
+            Present = true
+        });
+        _groups[3].Lessons.Add(lesson);
+    }
+
+    //4 კვირის გადასახადი 50, საათის ფასისა და საათების ნამრავლის (6 × 8 = 48) ნაცვლად
+    private static GroupOrderStudentRequest FeeMismatch(int studentContractId)
+    {
+        return new GroupOrderStudentRequest
+        {
+            StudentContractId = studentContractId, FourWeekFee = 50, OneHourFee = 6, HoursCoefficient = 1
+        };
+    }
+
+    //ბრძანებების რეჟიმი გადასვლის დღის გარეშე ბაზის დაზიანებაა: არაფერი ინახება
+    [Fact]
+    public async Task Create_OrdersModeWithoutATransitionDay_Throws()
+    {
+        _repository.Setup(r => r.GetMode(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GroupOrdersModeResponse(true, null, null, null));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21))));
+
+        Assert.Equal("The group orders mode has no transition date", exception.Message);
+        VerifySaved(Times.Never());
+    }
+
+    //D185: გვიანდელი ბრძანება ჯგუფის პირველი არ არის, ამიტომ ნომრის გარეშე ვერ იქნება: ბაზის დაზიანებაა
+    [Fact]
+    public async Task Create_EarlierOrderBreakingALaterOneWithoutANumber_Throws()
+    {
+        SeedOrder(StudentsOrder(7, EGroupOrderType.RemoveStudents, Day(12, 10), 3, RemovalLine(71, 20)));
+        _repository.Setup(r => r.GetNumber(7, It.IsAny<CancellationToken>())).ReturnsAsync((OrderNumber?)null);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Create(StudentsRequest(EGroupOrderType.RemoveStudents, 3, Day(12, 1), Removal(20))));
+
+        Assert.Equal("Group order 7 has no number", exception.Message);
+        VerifySaved(Times.Never());
+    }
+
+    //D187: სქემის გარეშე მოსული მასწავლებლის ხაზი კონტრაქტის ძირითად სქემას იღებს, სქემიანი კი თავისას ინარჩუნებს
+    [Fact]
+    public async Task Create_TeacherLineWithoutAScheme_GetsTheContractsDefaultScheme()
+    {
+        Result<int> result =
+            await Create(TeacherRequest(EGroupOrderType.ChangeTeacher, 3, Day(12, 1), Teacher(6, null)));
+
+        Assert.True(result.IsSuccess);
+        GroupOrderTeacher line = Assert.Single(_addedOrder!.GroupOrderTeachers);
+        Assert.Equal(6, line.TeacherContractId);
+        Assert.Equal(GroupTestData.DefaultSalarySchemeId, line.SalarySchemaId);
+        Assert.Equal(GroupTestData.DefaultSalarySchemeId,
+            Assert.Single(_groups[3].GroupsByTeachers, t => t.TeacherContractId == 6).SalarySchemaId);
+        _groupsRepository.Verify(r => r.GetDefaultSalarySchemeId(6, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    //ჯგუფის წესები ფორმულებამდე მოწმდება: ორივე დარღვეულია (00:00-ის განრიგი, D181, და ფასი, D194), ბრუნდება
+    //ვალიდაციის შეცდომა
+    [Fact]
+    public async Task Create_StateBreakingAGroupRuleAndAFormula_IsTheValidationError()
+    {
+        _groupsRepository.Setup(r => r.GetLessonStartTime(4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TimeOnly(0, 0));
+
+        Result<int> result =
+            await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), FeeMismatch(21)));
+
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Contains(error.Errors, e => e.Code == nameof(GroupErrors.LessonStartTimeIsMidnight));
+        VerifySaved(Times.Never());
+    }
+
+    //დროების გადაფარვა შეცდომიან გაკვეთილებამდე მოწმდება: ორივე არის, ბრუნდება გადაფარვა
+    [Fact]
+    public async Task Create_OverlapAndANewLessonError_IsTheOverlap()
+    {
+        AddAttendedLesson(1, new DateTime(2026, 12, 7, 15, 0, 0, DateTimeKind.Unspecified));
+        WithOtherGroupOfTeacher5(Day(12, 31));
+
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.RemoveStudents, 3, Day(12, 1), Removal(20)));
+
+        Assert.Equal(nameof(GroupErrors.TeacherTimesOverlap), result.Error.Code);
+        VerifySaved(Times.Never());
+    }
+
+    //D194: დარღვევები დღის რიგით ჩამოითვლება: ჯგუფ 5-ში მოსწავლე 22-ის ფასი გადასვლის დღიდან (24.11) არ ემთხვევა,
+    //ახალი მოსწავლე 21-ისა კი 01.12-იდან
+    [Fact]
+    public async Task Create_SeveralFormulaViolations_AreListedByDay()
+    {
+        SeedGroup(InitialGroupOrder(5, "603", 6) with
+        {
+            Students = [InitialStudentLine(53, 22) with { FourWeekFee = 50m }]
+        });
+
+        Result<int> result =
+            await Create(StudentsRequest(EGroupOrderType.AddStudents, 5, Day(12, 1), FeeMismatch(21)));
+
+        Assert.Equal(nameof(GroupOrderErrors.StudentFeeDoesNotMatchHours), result.Error.Code);
+        int first = result.Error.Description.IndexOf("მოსწავლე 22", StringComparison.Ordinal);
+        int second = result.Error.Description.IndexOf("მოსწავლე 21", StringComparison.Ordinal);
+        Assert.True(first >= 0 && first < second, result.Error.Description);
+        VerifySaved(Times.Never());
+    }
+
+    //D177: შეცდომიანი გაკვეთილების დღეები ზრდადობით ჩამოითვლება
+    [Fact]
+    public async Task Create_RemovalMakingTwoAttendedLessonsExtra_ListsTheirDatesInOrder()
+    {
+        AddAttendedLesson(1, new DateTime(2026, 12, 14, 15, 0, 0, DateTimeKind.Unspecified));
+        AddAttendedLesson(2, new DateTime(2026, 12, 7, 15, 0, 0, DateTimeKind.Unspecified));
+
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.RemoveStudents, 3, Day(12, 1), Removal(20)));
+
+        Assert.Equal(nameof(GroupErrors.ChangeCreatesLessonsWithErrors), result.Error.Code);
+        Assert.Contains(": 07.12.2026 15:00, 14.12.2026 15:00. ", result.Error.Description, StringComparison.Ordinal);
+        VerifySaved(Times.Never());
+    }
+
+    //D177: ჩაწერა სტრიქონს ხაზით პოულობს და მის Id-ს ინარჩუნებს, ამიტომ დარჩენილი მოსწავლის დასწრებიანი გაკვეთილი
+    //ზედმეტი არ ხდება
+    [Fact]
+    public async Task Create_OrderKeepingTheAttendedStudent_IsSaved()
+    {
+        AddAttendedLesson(1, new DateTime(2026, 12, 7, 15, 0, 0, DateTimeKind.Unspecified));
+
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21)));
+
+        Assert.True(result.IsSuccess);
+        VerifySaved(Times.Once());
+    }
+
+    //D187: გადაყვანის ხაზის 4 კვირის საათები სამიზნე ჯგუფის განრიგით ითვლება: ჯგუფ 4-ს კვირაში 3 საათი აქვს
+    //(ოთახ 2-ში), ჯგუფ 3-ს კი 2
+    [Fact]
+    public async Task Create_Transfer_CountsTheLinesHoursByTheTargetGroupsSchedule()
+    {
+        SeedGroup(InitialGroupOrder(4, "602", 6) with
+        {
+            DayTimePlaces =
+            [
+                new GroupOrderDayTimePlaceLine(42, 1, 4, 2f, 2, Day(9, 1)),
+                new GroupOrderDayTimePlaceLine(44, 3, 4, 1f, 2, Day(9, 1))
+            ],
+            Students = [InitialStudentLine(43, 22) with { FourWeekHours = 12f, FourWeekFee = 72m }]
+        });
+
+        Result<int> result = await Create(TransferRequest(3, 4, Day(12, 1),
+            new GroupOrderStudentRequest
+            {
+                StudentContractId = 20, FourWeekFee = 72, OneHourFee = 6, HoursCoefficient = 1
+            }));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(12f, Assert.Single(_addedOrder!.GroupOrderStudents).FourWeekHours);
+        VerifySaved(Times.Once());
+    }
+
+    //ბრძანების შეცვლისას მოხსნილი ხაზი ბაზიდან იშლება
+    [Fact]
+    public async Task Update_DroppingAStudentLine_RemovesTheLine()
+    {
+        SeedOrder(StudentsOrder(7, EGroupOrderType.AddStudents, Day(12, 1), 3, StudentLine(71, 21),
+            StudentLine(72, 22)));
+        foreach ((int gbsId, int studentContractId, int lineId) in new[] { (710, 21, 71), (720, 22, 72) })
+        {
+            _groups[3].GroupsByStudents.Add(new GroupByStudent
+            {
+                GbsId = gbsId,
+                GroupId = 3,
+                StudentContractId = studentContractId,
+                FourWeekHours = 8,
+                FourWeekFee = 48,
+                OneHourFee = 6,
+                HoursCoefficient = 1,
+                StartDate = Day(12, 1),
+                GroupOrderStudentId = lineId
+            });
+        }
+
+        Result result = await Update(7, StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21, id: 71)));
+
+        Assert.True(result.IsSuccess);
+        _repository.Verify(r => r.RemoveLines(It.Is<GroupOrderRemovedLines>(l => l.Students.Single().Id == 72)),
+            Times.Once);
+        VerifySaved(Times.Once());
+    }
+
+    //დარღვევის გარეშე მოსწავლეების სახელები არ იტვირთება
+    [Fact]
+    public async Task Create_WithoutViolations_LoadsNoStudentNames()
+    {
+        Result<int> result = await Create(StudentsRequest(EGroupOrderType.AddStudents, 3, Day(12, 1), Student(21)));
+
+        Assert.True(result.IsSuccess);
+        _groupsRepository.Verify(
+            r => r.GetStudentContractNames(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    //ახალ ჯგუფს გაკვეთილები ჯერ არ აქვს: ჯგუფები მხოლოდ ჩაწერისთვის იტვირთება, შეცდომიანი გაკვეთილებისთვის არა
+    [Fact]
+    public async Task Create_CreateOrder_LoadsTheGroupsOnlyToWrite()
+    {
+        Result<int> result = await Create(CreateGroupRequest(Day(11, 30), [Teacher()], [Student(21)], [Monday()]));
+
+        Assert.True(result.IsSuccess);
+        _repository.Verify(
+            r => r.GetGroupsForChange(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
 }

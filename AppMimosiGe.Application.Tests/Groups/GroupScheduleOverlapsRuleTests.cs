@@ -124,6 +124,32 @@ public sealed class GroupScheduleOverlapsRuleTests
         Assert.Equal(counts, overlaps.Count == 1);
     }
 
+    //D231: several schedules of one group (a room each) give one list in the same order: the second schedule's
+    //overlap starts first, so it comes first
+    [Fact]
+    public void Find_SeveralSchedulesOfTheGroup_AreOrderedTogether()
+    {
+        GroupSchedule room3 = Group(42, "1001", [Member(3)], [DayTime(15)]);
+        GroupSchedule room4 = Group(42, "1001", [Member(4)], [DayTime(15, weekDayId: Wednesday)]);
+        GroupSchedule other = Group(7, "1002",
+            [Member(3, startDate: Day(10, 5)), Member(4, startDate: Day(9, 16))],
+            [DayTime(16), DayTime(16, weekDayId: Wednesday)]);
+
+        IReadOnlyList<GroupScheduleOverlap> overlaps =
+            GroupScheduleOverlapsRule.Find([room3, room4], [other], Day(8, 1));
+
+        Assert.Equal([(4, Day(9, 16)), (3, Day(10, 5))], overlaps.Select(o => (o.ContractId, o.FromDate)));
+    }
+
+    //a group's own other schedules are not compared with it
+    [Fact]
+    public void Find_SeveralSchedulesOfTheGroup_IgnoreTheGroupItself()
+    {
+        GroupSchedule room3 = Group(42, "1001", [Member(3)], [DayTime(15)]);
+
+        Assert.Empty(GroupScheduleOverlapsRule.Find([room3], [room3, Edited()], Day(8, 1)));
+    }
+
     [Fact]
     public void Find_OpenPeriodsOnBothSides_HaveNoEnd()
     {

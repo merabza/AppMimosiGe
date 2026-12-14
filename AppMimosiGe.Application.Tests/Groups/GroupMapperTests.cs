@@ -151,4 +151,43 @@ public sealed class GroupMapperTests
     {
         Assert.Null(GroupMapper.ToStudentSchedule(0, ValidRequest(), LessonStartTimes).VoidDate);
     }
+
+    //D231: the group as ApplyFields and ApplyRows save it (code trimmed, dates without time), with every schedule
+    //row's room and start time, the teachers' periods and the students' periods
+    [Fact]
+    public void ToRoomSchedule_TakesTheRequestsVoidDateRoomsAndTeacherAndStudentPeriods()
+    {
+        // Arrange
+        GroupRequest request = ValidRequest(" 1011 ", new DateTime(2026, 12, 20, 13, 45, 0, DateTimeKind.Unspecified),
+            [Teacher(100, endDate: OtherDate.AddHours(10)), Teacher(teacherContractId: 6, startDate: OtherDate)],
+            [
+                Student(200, endDate: NovemberFirst.AddHours(10)),
+                Student(studentContractId: 21, startDate: NovemberFirst)
+            ],
+            [
+                DayTimePlace(300, 1, 17, 2f, 4, endDate: OtherDate.AddHours(10)),
+                DayTimePlace(0, 3, 18, roomId: 6, startDate: NovemberFirst.AddHours(9))
+            ]);
+
+        // Act
+        GroupRoomSchedule schedule = GroupMapper.ToRoomSchedule(42, request, LessonStartTimes);
+
+        // Assert
+        Assert.Equal((42, "1011"), (schedule.GrpId, schedule.GroupCode));
+        Assert.Equal(new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Unspecified), schedule.VoidDate);
+        Assert.Equal([
+            new GroupRoomDayTime(4, new GroupScheduleDayTime(1, new TimeOnly(15, 0), 2f, StartDate, OtherDate)),
+            new GroupRoomDayTime(6, new GroupScheduleDayTime(3, new TimeOnly(17, 30), 1.5f, NovemberFirst, null))
+        ], schedule.DayTimes);
+        Assert.Equal([new GroupSchedulePeriod(StartDate, OtherDate), new GroupSchedulePeriod(OtherDate, null)],
+            schedule.TeacherPeriods);
+        Assert.Equal([new GroupSchedulePeriod(StartDate, NovemberFirst), new GroupSchedulePeriod(NovemberFirst, null)],
+            schedule.StudentPeriods);
+    }
+
+    [Fact]
+    public void ToRoomSchedule_RequestWithoutVoidDate_HasNone()
+    {
+        Assert.Null(GroupMapper.ToRoomSchedule(0, ValidRequest(), LessonStartTimes).VoidDate);
+    }
 }
