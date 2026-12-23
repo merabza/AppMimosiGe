@@ -492,6 +492,7 @@ public sealed class SalaryHandlersTests
             .Callback<SalaryHeaderOrder>(l => header.SalaryHeaderOrders.Remove(l));
         _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetWeekDaysOrders(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         return header;
     }
 

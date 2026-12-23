@@ -29,8 +29,10 @@ public sealed class SalaryOrderPartsCalculatorTests
         new(orderId, contractId, SalaryType, start, 1250m, removalOrderId, removalDate, contractEndDate);
 
     private static SalaryOrderPartsResult Calculate(IReadOnlyList<SalaryAssignmentData> assignments,
-        IReadOnlyCollection<HolidayData>? holidays = null, DateTime? chargeDate = null) =>
-        SalaryOrderPartsCalculator.Calculate(chargeDate ?? ChargeDate, assignments, Contracts, holidays ?? []);
+        IReadOnlyCollection<HolidayData>? holidays = null, DateTime? chargeDate = null,
+        IReadOnlyCollection<WeekDaysOrderData>? weekDaysOrders = null) =>
+        SalaryOrderPartsCalculator.Calculate(chargeDate ?? ChargeDate, assignments, Contracts, holidays ?? [],
+            weekDaysOrders ?? []);
 
     [Fact]
     public void Calculate_WholeMonth_GivesTheMonthlyNetBase()
@@ -49,6 +51,16 @@ public sealed class SalaryOrderPartsCalculatorTests
 
         Assert.Empty(result.Parts);
         Assert.Empty(result.UsedOrderIds);
+    }
+
+    //AppMimosiGe#16: 15 დეკემბრიდან შაბათიც ისვენებს: თვეში 25 სამუშაო დღეა, 15–31 დეკემბერს 13
+    [Fact]
+    public void Calculate_WeekDaysOrder_ChangesTheWorkingDays()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 15))],
+            weekDaysOrders: [new WeekDaysOrderData(Day(2026, 12, 15), [6, 7])]);
+
+        Assert.Equal(520m, Assert.Single(result.Parts).Amount);
     }
 
     //15–31 დეკემბერი: 15 სამუშაო დღე (კვირები 20, 27)
@@ -99,6 +111,36 @@ public sealed class SalaryOrderPartsCalculatorTests
 
         Assert.Empty(result.Parts);
         Assert.Equal([9], result.UsedOrderIds);
+    }
+
+    //1–30 დეკემბერი, 26 სამუშაო დღე
+    [Fact]
+    public void Calculate_RemovalOnTheLastDay_DoesNotPayTheLastDay()
+    {
+        SalaryOrderPartsResult result =
+            Calculate([Assignment(Day(2026, 11, 1), removalOrderId: 9, removalDate: Day(2026, 12, 31))]);
+
+        Assert.Equal(962.963m, Assert.Single(result.Parts).Amount);
+        Assert.Equal([7, 9], result.UsedOrderIds);
+    }
+
+    [Fact]
+    public void Calculate_StartOnTheLastDay_PaysOneDay()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 31))]);
+
+        Assert.Equal(37.037m, Assert.Single(result.Parts).Amount);
+    }
+
+    //თვეში სამუშაო დღე არ არის: არასრული თვის ხელფასი ვერ იყოფა
+    [Fact]
+    public void Calculate_PartOfAMonthWithoutWorkingDays_GivesNothing()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 15))],
+            [.. Enumerable.Range(1, 31).Select(day => new HolidayData(Day(2026, 12, day), false, null))]);
+
+        Assert.Empty(result.Parts);
+        Assert.Empty(result.UsedOrderIds);
     }
 
     [Fact]

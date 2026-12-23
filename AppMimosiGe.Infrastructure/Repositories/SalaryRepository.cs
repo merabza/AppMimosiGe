@@ -198,9 +198,20 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<WeekDaysOrderData>> GetWeekDaysOrders(CancellationToken cancellationToken = default)
+    {
+        var rows = await context.WeekDaysOrders.AsNoTracking().Select(o => new
+        {
+            o.EffectiveDate, OwnRestWeekDayIds = o.Days.Where(d => d.IsOwn).Select(d => d.WeekDayId).ToList()
+        }).ToListAsync(cancellationToken);
+        return [.. rows.Select(r => new WeekDaysOrderData(r.EffectiveDate, r.OwnRestWeekDayIds))];
+    }
+
+    //მხოლოდ ცენტრის („ჩვენი“) დასვენება: მხოლოდ ოფიციალური დღე ხელფასის სამუშაო დღეა (AppMimosiGe#16)
     public Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default)
     {
-        return context.Holidays.AsNoTracking().Select(h => new HolidayData(h.HolidayDate, h.IsYearly, h.ValidTo))
+        return context.Holidays.AsNoTracking().Where(h => h.IsOwn)
+            .Select(h => new HolidayData(h.HolidayDate, h.IsYearly, h.ValidTo))
             .ToListAsync(cancellationToken);
     }
 

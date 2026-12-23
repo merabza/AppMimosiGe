@@ -398,7 +398,7 @@ public sealed class SalaryRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetHolidays_ReturnsEveryHoliday()
+    public async Task GetHolidays_ReturnsOnlyTheOwnHolidays()
     {
         // Arrange
         AddAndSave(new Holiday { Id = 1, HolidayName = "შობა", HolidayDate = Day(2020, 1, 7), IsYearly = true },
@@ -408,6 +408,13 @@ public sealed class SalaryRepositoryTests : IDisposable
                 HolidayName = "აღდგომა",
                 HolidayDate = Day(2027, 5, 2),
                 ValidTo = Day(2027, 12, 31)
+            }, new Holiday
+            {
+                Id = 3,
+                HolidayName = "გიორგობა",
+                HolidayDate = Day(2026, 11, 23),
+                IsOfficial = true,
+                IsOwn = false
             });
 
         // Act
@@ -417,6 +424,38 @@ public sealed class SalaryRepositoryTests : IDisposable
         Assert.Equal([
             new HolidayData(Day(2020, 1, 7), true, null), new HolidayData(Day(2027, 5, 2), false, Day(2027, 12, 31))
         ], holidays.OrderBy(h => h.HolidayDate));
+    }
+
+    //ხელფასს მხოლოდ ცენტრის დასვენების დღეები სჭირდება, ოფიციალური არა (AppMimosiGe#16)
+    [Fact]
+    public async Task GetWeekDaysOrders_ReturnsTheOwnRestDaysOfEveryOrder()
+    {
+        // Arrange
+        AddAndSave(new WeekDaysOrder
+        {
+            Id = 1,
+            NumberYear = 26,
+            Number = 1,
+            EffectiveDate = Day(2026, 9, 1),
+            OrganizationName = "ორგანიზაცია",
+            SignerTitle = "დირექტორი",
+            SignerName = "ხელმომწერი",
+            CreatedByUserName = "admin",
+            Days =
+            [
+                new WeekDaysOrderDay { WeekDayId = 1, IsOwn = true },
+                new WeekDaysOrderDay { WeekDayId = 6, IsOfficial = true },
+                new WeekDaysOrderDay { WeekDayId = 7, IsOfficial = true, IsOwn = true }
+            ]
+        });
+
+        // Act
+        List<WeekDaysOrderData> orders = await _repository.GetWeekDaysOrders();
+
+        // Assert
+        WeekDaysOrderData order = Assert.Single(orders);
+        Assert.Equal(Day(2026, 9, 1), order.EffectiveDate);
+        Assert.Equal([1, 7], order.OwnRestWeekDayIds.Order());
     }
 
     [Fact]

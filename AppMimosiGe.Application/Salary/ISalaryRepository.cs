@@ -52,6 +52,9 @@ public interface ISalaryRepository
 
     Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default);
 
+    //კვირის დღეების ბრძანებები ცენტრის დასვენების დღეებით (AppMimosiGe#16)
+    Task<List<WeekDaysOrderData>> GetWeekDaysOrders(CancellationToken cancellationToken = default);
+
     Task<List<TransferFileRow>> GetTransferFileRows(int shId, CancellationToken cancellationToken = default);
 
     //უწყისები, რომელთა გადარიცხვის თარიღი [from, toExclusive)-შია

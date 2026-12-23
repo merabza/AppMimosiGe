@@ -15,7 +15,8 @@ namespace AppMimosiGe.Application.Salary.Models;
 public static class SalaryOrderPartsCalculator
 {
     public static SalaryOrderPartsResult Calculate(DateTime chargeDate, IReadOnlyList<SalaryAssignmentData> assignments,
-        IReadOnlyDictionary<int, SalaryContractData> contracts, IReadOnlyCollection<HolidayData> holidays)
+        IReadOnlyDictionary<int, SalaryContractData> contracts, IReadOnlyCollection<HolidayData> holidays,
+        IReadOnlyCollection<WeekDaysOrderData> weekDaysOrders)
     {
         List<CalculatedSalaryOrderPart> parts = [];
         List<int> usedOrderIds = [];
@@ -37,7 +38,7 @@ public static class SalaryOrderPartsCalculator
                 continue;
             }
 
-            decimal amount = MonthAmount(assignment, monthStart, assignment.RemovalDate, holidays);
+            decimal amount = MonthAmount(assignment, monthStart, assignment.RemovalDate, holidays, weekDaysOrders);
             if (amount > 0m)
             {
                 parts.Add(new CalculatedSalaryOrderPart(assignment.OrderId, assignment.TeacherContractId,
@@ -46,7 +47,7 @@ public static class SalaryOrderPartsCalculator
             }
 
             if (assignment.RemovalOrderId is { } removalOrderId &&
-                MonthAmount(assignment, monthStart, null, holidays) != amount)
+                MonthAmount(assignment, monthStart, null, holidays, weekDaysOrders) != amount)
             {
                 usedOrderIds.Add(removalOrderId);
             }
@@ -57,7 +58,7 @@ public static class SalaryOrderPartsCalculator
 
     //დანიშვნის თანხა თვეში; removalDate: პირველი დღე ხელფასის გარეშე (null: მოხსნის გარეშე)
     private static decimal MonthAmount(SalaryAssignmentData assignment, DateTime monthStart, DateTime? removalDate,
-        IReadOnlyCollection<HolidayData> holidays)
+        IReadOnlyCollection<HolidayData> holidays, IReadOnlyCollection<WeekDaysOrderData> weekDaysOrders)
     {
         DateTime monthEnd = monthStart.AddMonths(1).AddDays(-1);
         DateTime from = assignment.StartDate.Date > monthStart ? assignment.StartDate.Date : monthStart;
@@ -83,9 +84,10 @@ public static class SalaryOrderPartsCalculator
             return monthNet;
         }
 
-        int monthWorkingDays = WorkingDays.Count(monthStart, monthEnd, holidays);
+        int monthWorkingDays = WorkingDays.Count(monthStart, monthEnd, holidays, weekDaysOrders);
         return monthWorkingDays == 0
             ? 0m
-            : SalaryCalculator.Money(monthNet * WorkingDays.Count(from, to, holidays) / monthWorkingDays);
+            : SalaryCalculator.Money(monthNet * WorkingDays.Count(from, to, holidays, weekDaysOrders) /
+                                     monthWorkingDays);
     }
 }
