@@ -12,9 +12,9 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageVersion Include="MimosiGeCore.Application.Abstractions" Version="0.0.9840.38939" />
-    <PackageVersion Include="MimosiGeCore.Domain" Version="0.0.9840.38939" />
-    <PackageVersion Include="MimosiGeDbPart.Db" Version="1.0.9840.38958" />
+    <PackageVersion Include="MimosiGeCore.Application.Abstractions" Version="0.0.9853.36485" />
+    <PackageVersion Include="MimosiGeCore.Domain" Version="0.0.9853.36485" />
+    <PackageVersion Include="MimosiGeDbPart.Db" Version="1.0.9853.36502" />
     <PackageVersion Include="Moq" Version="4.21.0" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
