@@ -47,13 +47,11 @@ public interface ISalaryRepository
     Task<Dictionary<int, decimal>> GetHourRates(CancellationToken cancellationToken = default);
     Task<Dictionary<int, int?>> GetPartTypeCountPlaces(CancellationToken cancellationToken = default);
 
-    //ხელფასის დანიშვნის ბრძანებები მათი მოხსნის თარიღითა და კონტრაქტის დასრულებით (D223) და არასამუშაო დღეები (D224)
+    //ხელფასის დანიშვნის ბრძანებები მათი მოხსნის თარიღით, კონტრაქტის დასრულებითა და სამუშაო კვირის დღეებით (D223)
+    //და უქმე დღეები (D224)
     Task<List<SalaryAssignmentData>> GetSalaryAssignments(CancellationToken cancellationToken = default);
 
     Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default);
-
-    //კვირის დღეების ბრძანებები ცენტრის დასვენების დღეებით (AppMimosiGe#16)
-    Task<List<WeekDaysOrderData>> GetWeekDaysOrders(CancellationToken cancellationToken = default);
 
     Task<List<TransferFileRow>> GetTransferFileRows(int shId, CancellationToken cancellationToken = default);
 

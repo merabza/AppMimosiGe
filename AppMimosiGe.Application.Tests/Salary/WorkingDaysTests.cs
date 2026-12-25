@@ -1,32 +1,36 @@
 using System;
+using System.Linq;
 using AppMimosiGe.Application.Salary.Models;
 using Xunit;
 
 namespace AppMimosiGe.Application.Tests.Salary;
 
-//D224: ბრძანების გარეშე სამუშაო დღე კვირისა და არასამუშაო დღეების გარდა ყველა დღეა. 2026 წლის დეკემბრის 1 სამშაბათია, კვირები 6, 13,
-//20 და 27 რიცხვებია
+//D224: სამუშაო დღე მონიშნული კვირის დღეა უქმე დღეების გარდა. აქ, თუ სხვა არ წერია, ორშაბათი–შაბათია. 2026 წლის
+//დეკემბრის 1 სამშაბათია, კვირები 6, 13, 20 და 27 რიცხვებია
 public sealed class WorkingDaysTests
 {
+    private static readonly int[] MondayToSaturday = [1, 2, 3, 4, 5, 6];
+
     private static DateTime Day(int year, int month, int day, int hour = 0) =>
         new(year, month, day, hour, 0, 0, DateTimeKind.Unspecified);
 
     [Fact]
     public void IsWorkingDay_Sunday_IsFalse()
     {
-        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 6), [], []));
+        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 6), [], MondayToSaturday));
     }
 
     [Fact]
     public void IsWorkingDay_Saturday_IsTrue()
     {
-        Assert.True(WorkingDays.IsWorkingDay(Day(2026, 12, 5), [], []));
+        Assert.True(WorkingDays.IsWorkingDay(Day(2026, 12, 5), [], MondayToSaturday));
     }
 
     [Fact]
     public void IsWorkingDay_Holiday_IsFalse()
     {
-        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 31), [new HolidayData(Day(2026, 12, 31), false, null)], []));
+        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 31),
+            [new HolidayData(Day(2026, 12, 31), false, null)], MondayToSaturday));
     }
 
     [Fact]
@@ -81,81 +85,68 @@ public sealed class WorkingDaysTests
     [Fact]
     public void Count_WholeDecember2026_SkipsTheFourSundays()
     {
-        Assert.Equal(27, WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [], []));
+        Assert.Equal(27, WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [], MondayToSaturday));
     }
 
     [Fact]
     public void Count_HolidayOnAWorkingDay_IsSkipped()
     {
         Assert.Equal(26,
-            WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [new HolidayData(Day(2026, 12, 31), false, null)], []));
+            WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31),
+                [new HolidayData(Day(2026, 12, 31), false, null)], MondayToSaturday));
     }
 
     [Fact]
     public void Count_HolidayOnASunday_TakesNoExtraDay()
     {
         Assert.Equal(27,
-            WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [new HolidayData(Day(2026, 12, 27), false, null)], []));
+            WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31),
+                [new HolidayData(Day(2026, 12, 27), false, null)], MondayToSaturday));
     }
 
     [Fact]
     public void Count_IncludesBothEnds()
     {
-        Assert.Equal(1, WorkingDays.Count(Day(2026, 12, 15, 10), Day(2026, 12, 15), [], []));
+        Assert.Equal(1, WorkingDays.Count(Day(2026, 12, 15, 10), Day(2026, 12, 15), [], MondayToSaturday));
     }
 
-    //AppMimosiGe#16: 15 დეკემბრიდან (სამშაბათი) მოქმედი ბრძანებით შაბათი და კვირა ისვენებს
+    //AppMimosiGe#16: სამუშაო დღეებს თანამშრომლის ბრძანება ადგენს; 7 დეკემბერი ორშაბათია, 13 კვირა
     [Theory]
-    [InlineData(12, true)]
-    [InlineData(13, false)]
-    [InlineData(14, true)]
-    [InlineData(19, false)]
-    [InlineData(20, false)]
-    [InlineData(21, true)]
-    public void IsWorkingDay_FollowsTheOrderInForceOnThatDay(int day, bool expected)
+    [InlineData(1, 7)]
+    [InlineData(2, 8)]
+    [InlineData(3, 9)]
+    [InlineData(4, 10)]
+    [InlineData(5, 11)]
+    [InlineData(6, 12)]
+    [InlineData(7, 13)]
+    public void IsWorkingDay_OneWeekDay_IsTrueOnlyOnThatDay(int weekDayId, int workingDay)
     {
-        WeekDaysOrderData[] orders = [new WeekDaysOrderData(Day(2026, 12, 15), [6, 7])];
-
-        Assert.Equal(expected, WorkingDays.IsWorkingDay(Day(2026, 12, day, 9), [], orders));
+        Assert.Equal([workingDay],
+            Enumerable.Range(7, 7).Where(day => WorkingDays.IsWorkingDay(Day(2026, 12, day, 9), [], [weekDayId])));
     }
 
-    //ბრძანებამ კვირა სამუშაო დღედ შეიძლება გამოაცხადოს და სხვა დღე დაასვენოს
     [Fact]
-    public void IsWorkingDay_OrderWithAWorkingSunday_IsTrue()
+    public void DefaultWeekDayIds_AreMondayToFriday()
     {
-        WeekDaysOrderData[] orders = [new WeekDaysOrderData(Day(2026, 12, 1), [1])];
-
-        Assert.True(WorkingDays.IsWorkingDay(Day(2026, 12, 6), [], orders));
-        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 7), [], orders));
+        Assert.Equal([1, 2, 3, 4, 5], WorkingDays.DefaultWeekDayIds);
     }
 
-    //რიგს მნიშვნელობა არ აქვს: ყოველთვის ბოლოს ამოქმედებული ბრძანება მოქმედებს, თავისი პირველივე დღიდან
+    //შაბათები 5, 12, 19, 26 და კვირები 6, 13, 20, 27
     [Fact]
-    public void IsWorkingDay_SeveralOrders_UsesTheLatestInForce()
+    public void Count_MondayToFridayInDecember2026_SkipsTheWeekends()
     {
-        WeekDaysOrderData[] orders =
-        [
-            new WeekDaysOrderData(Day(2026, 12, 12), [7]), new WeekDaysOrderData(Day(2026, 9, 1), [6, 7]),
-            new WeekDaysOrderData(Day(2027, 1, 1), [1])
-        ];
-
-        Assert.False(WorkingDays.IsWorkingDay(Day(2026, 12, 5), [], orders));
-        Assert.True(WorkingDays.IsWorkingDay(Day(2026, 12, 12), [], orders));
-        Assert.True(WorkingDays.IsWorkingDay(Day(2026, 12, 14), [], orders));
+        Assert.Equal(23, WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [], WorkingDays.DefaultWeekDayIds));
     }
 
-    //თვის შუაში ამოქმედება: 27 სამუშაო დღეს მხოლოდ 19 და 26 დეკემბრის შაბათები აკლდება
     [Fact]
-    public void Count_OrderFromTheMiddleOfTheMonth_ChangesOnlyTheRest()
+    public void Count_EveryWeekDay_CountsTheWholeMonth()
     {
-        Assert.Equal(25,
-            WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [],
-                [new WeekDaysOrderData(Day(2026, 12, 15), [6, 7])]));
+        Assert.Equal(31, WorkingDays.Count(Day(2026, 12, 1), Day(2026, 12, 31), [], [1, 2, 3, 4, 5, 6, 7]));
     }
 
     [Fact]
     public void Count_EmptyPeriod_IsZero()
     {
-        Assert.Equal(0, WorkingDays.Count(Day(2026, 12, 16), Day(2026, 12, 15), [], []));
+        Assert.Equal(0, WorkingDays.Count(Day(2026, 12, 16), Day(2026, 12, 15), [], MondayToSaturday));
     }
 }

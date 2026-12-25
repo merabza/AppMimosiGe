@@ -492,7 +492,6 @@ public sealed class SalaryHandlersTests
             .Callback<SalaryHeaderOrder>(l => header.SalaryHeaderOrders.Remove(l));
         _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        _repository.Setup(r => r.GetWeekDaysOrders(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         return header;
     }
 
@@ -573,7 +572,8 @@ public sealed class SalaryHandlersTests
         };
         header.SalaryParts.Add(oldOrderPart);
         header.SalaryHeaderOrders.Add(new SalaryHeaderOrder { ShId = 2, SalaryOrderId = 6 });
-        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null,
+            [1, 2, 3, 4, 5]));
 
         // Act
         Result<SalaryCountResponse> result =
@@ -604,7 +604,8 @@ public sealed class SalaryHandlersTests
             SalaryPartTypeId = OrderSalaryType,
             SpAmount = 1000m
         });
-        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null,
+            [1, 2, 3, 4, 5]));
         _repository.Setup(r => r.GetEmployeeLookups(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new LookupItemResponse(1, "Alpha Ann / T1"), new LookupItemResponse(2, "Beta Bob / T2")]);
 
@@ -627,7 +628,8 @@ public sealed class SalaryHandlersTests
     {
         // Arrange
         WithCountData();
-        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null));
+        WithOrders(new SalaryAssignmentData(7, 1, OrderSalaryType, Day(2026, 8, 1), 1250m, null, null, null,
+            [1, 2, 3, 4, 5]));
 
         // Act
         Result<SalaryCountResponse> result =

@@ -17,14 +17,15 @@ public sealed class SalaryOrderValidatorsTests
     private static readonly DateTime OrderDate = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     private static SalaryOrderRequest Assignment(int? employee = 1, int? salaryType = 8, decimal? grossAmount = 1250m,
-        DateTime? orderDate = null) =>
+        DateTime? orderDate = null, int[]? weekDayIds = null) =>
         new()
         {
             OrderType = (int)ESalaryOrderType.Assignment,
             OrderDate = orderDate ?? OrderDate,
             TeacherContractId = employee,
             SalaryPartTypeId = salaryType,
-            GrossAmount = grossAmount
+            GrossAmount = grossAmount,
+            WorkingWeekDayIds = weekDayIds ?? [1, 2, 3, 4, 5]
         };
 
     private static SalaryOrderRequest Removal(int? assignmentId = 7) =>
@@ -73,12 +74,12 @@ public sealed class SalaryOrderValidatorsTests
     [Fact]
     public void AssignmentWithoutItsFields_HasAnErrorForEach()
     {
-        string[] codes = ErrorCodes(Assignment(null, null, null));
+        string[] codes = ErrorCodes(Assignment(null, null, null, weekDayIds: []));
 
         Assert.Equal(
         [
             SalaryOrderErrors.EmployeeIsRequired.Code, SalaryOrderErrors.SalaryTypeIsRequired.Code,
-            SalaryOrderErrors.GrossAmountMustBePositive.Code
+            SalaryOrderErrors.GrossAmountMustBePositive.Code, SalaryOrderErrors.WorkingWeekDaysAreRequired.Code
         ], codes);
     }
 
@@ -88,6 +89,41 @@ public sealed class SalaryOrderValidatorsTests
     public void AssignmentWithoutAPositiveGross_IsAnError(int grossAmount)
     {
         Assert.Equal([SalaryOrderErrors.GrossAmountMustBePositive.Code], ErrorCodes(Assignment(grossAmount: grossAmount)));
+    }
+
+    //AppMimosiGe#16: სამუშაო კვირის დღეები სავალდებულოა
+    [Fact]
+    public void AssignmentWithNullWeekDays_IsAnError()
+    {
+        string[] codes = ErrorCodes(new SalaryOrderRequest
+        {
+            OrderType = (int)ESalaryOrderType.Assignment,
+            OrderDate = OrderDate,
+            TeacherContractId = 1,
+            SalaryPartTypeId = 8,
+            GrossAmount = 1250m
+        });
+
+        Assert.Equal([SalaryOrderErrors.WorkingWeekDaysAreRequired.Code], codes);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(7, 1, 2, 3, 4, 5, 6)]
+    public void AssignmentWithDifferentWeekDays_HasNoErrors(params int[] weekDayIds)
+    {
+        Assert.Empty(ErrorCodes(Assignment(weekDayIds: weekDayIds)));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 8)]
+    [InlineData(1, 2, 1)]
+    public void AssignmentWithUnknownOrRepeatedWeekDays_IsAnError(params int[] weekDayIds)
+    {
+        Assert.Equal([SalaryOrderErrors.WorkingWeekDaysAreInvalid.Code],
+            ErrorCodes(Assignment(weekDayIds: weekDayIds)));
     }
 
     [Fact]

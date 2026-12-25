@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AppMimosiGe.Application.GroupOrders;
@@ -60,14 +61,15 @@ public sealed class SalaryOrderHandlersTests
     }
 
     private static SalaryOrderRequest AssignmentRequest(DateTime? orderDate = null, decimal grossAmount = 1250m,
-        int employee = Employee, int salaryType = SalaryType) =>
+        int employee = Employee, int salaryType = SalaryType, int[]? weekDayIds = null) =>
         new()
         {
             OrderType = (int)ESalaryOrderType.Assignment,
             OrderDate = orderDate ?? Day(2026, 12, 1),
             TeacherContractId = employee,
             SalaryPartTypeId = salaryType,
-            GrossAmount = grossAmount
+            GrossAmount = grossAmount,
+            WorkingWeekDayIds = weekDayIds ?? [1, 2, 3, 4, 5]
         };
 
     private static SalaryOrderRequest RemovalRequest(int assignmentId = 7, DateTime? orderDate = null) =>
@@ -168,6 +170,7 @@ public sealed class SalaryOrderHandlersTests
             (order.TeacherContractId, order.SalaryPartTypeId, order.AssignmentOrderId));
         Assert.Equal(((decimal?)1250m, (decimal?)25m, (decimal?)245m, (decimal?)980m),
             (order.GrossAmount, order.Pension2, order.IncomeTax, order.NetAmount));
+        Assert.Equal([1, 2, 3, 4, 5], order.SalaryOrderWeekDays.Select(d => d.WeekDayId));
         var settings = new GroupOrdersSettings();
         Assert.Equal((settings.OrganizationName, settings.SignerTitle, settings.SignerName),
             (order.OrganizationName, order.SignerTitle, order.SignerName));
@@ -297,6 +300,7 @@ public sealed class SalaryOrderHandlersTests
         Assert.Same(assignment, order.AssignmentOrder);
         Assert.Equal(((int?)null, (decimal?)null, (decimal?)null, (decimal?)null, (decimal?)null),
             (order.SalaryPartTypeId, order.GrossAmount, order.Pension2, order.IncomeTax, order.NetAmount));
+        Assert.Empty(order.SalaryOrderWeekDays);
         VerifySaved(Times.Once());
     }
 
@@ -451,6 +455,25 @@ public sealed class SalaryOrderHandlersTests
         VerifySaved(Times.Once());
     }
 
+    //AppMimosiGe#16: დარჩენილი დღის ჩანაწერი იგივეა, ორშაბათი იშლება, შაბათი ემატება
+    [Fact]
+    public async Task Update_Assignment_ChangesOnlyTheDifferentWeekDays()
+    {
+        // Arrange
+        SalaryOrder order = WithOrder(Assignment());
+        var tuesday = new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 2 };
+        order.SalaryOrderWeekDays.Add(new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 1 });
+        order.SalaryOrderWeekDays.Add(tuesday);
+
+        // Act
+        Result result = await Update(7, AssignmentRequest(weekDayIds: [2, 6]));
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal([2, 6], order.SalaryOrderWeekDays.Select(d => d.WeekDayId));
+        Assert.Same(tuesday, order.SalaryOrderWeekDays.First());
+    }
+
     //შეცვლისას დანიშვნის მოხსნა თავად ეს ბრძანებაა
     [Fact]
     public async Task Update_Removal_KeepsItsOwnAssignment()
@@ -560,7 +583,7 @@ public sealed class SalaryOrderHandlersTests
     {
         // Arrange
         var order = new SalaryOrderResponse(7, 1, "26.7", Day(2026, 12, 1), Day(2026, 12, 1), Employee, null,
-            SalaryType, 1250m, 25m, 245m, 980m, null, false);
+            SalaryType, 1250m, 25m, 245m, 980m, [1, 2], null, false);
         _repository.Setup(r => r.GetOrder(7, Day(2026, 12, 10), It.IsAny<CancellationToken>())).ReturnsAsync(order);
 
         // Act
@@ -611,7 +634,7 @@ public sealed class SalaryOrderHandlersTests
     {
         // Arrange
         var print = new SalaryOrderPrintResponse(7, 1, "26.7", Day(2026, 12, 1), Day(2026, 12, 1), "ორგანიზაცია",
-            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "ხელფასი", 1250m, 25m, 245m, 980m, null, null, null);
+            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "ხელფასი", 1250m, 25m, 245m, 980m, [1, 2], null, null, null);
         _repository.Setup(r => r.GetPrint(7, It.IsAny<CancellationToken>())).ReturnsAsync(print);
 
         // Act

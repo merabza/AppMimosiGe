@@ -31,7 +31,7 @@ public interface ISalaryOrdersRepository
 
     Task<bool> IsSalaryType(int salaryPartTypeId, CancellationToken cancellationToken = default);
 
-    //შესაცვლელად ან წასაშლელად, EF-ის თვალყურის დევნებით: მოხსნითა და ბრძანების მდგენელებით
+    //შესაცვლელად ან წასაშლელად, EF-ის თვალყურის დევნებით: მოხსნით, ბრძანების მდგენელებითა და სამუშაო კვირის დღეებით
     Task<SalaryOrder?> GetOrderForChange(int orderId, CancellationToken cancellationToken = default);
 
     //ბრძანებით დათვლილი უწყისი, რომლის გადარიცხვის თარიღი today-ზე ადრეა (უადრესი); null: ბრძანება არ იკეტება (D230)

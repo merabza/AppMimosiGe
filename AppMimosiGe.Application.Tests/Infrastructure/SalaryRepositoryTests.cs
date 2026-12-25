@@ -379,22 +379,25 @@ public sealed class SalaryRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSalaryAssignments_HaveTheirRemovalDateAndContractEnd()
+    public async Task GetSalaryAssignments_HaveTheirRemovalDateContractEndAndWeekDays()
     {
         // Arrange
         AddAndSave(Order(7, ESalaryOrderType.Assignment, 7, Day(2026, 9, 1)),
             Order(8, ESalaryOrderType.Assignment, 8, Day(2026, 10, 1)),
-            Order(9, ESalaryOrderType.Removal, 9, Day(2026, 11, 15), 7));
+            Order(9, ESalaryOrderType.Removal, 9, Day(2026, 11, 15), 7),
+            new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 2 },
+            new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 6 });
         SetContractEndDate(1, Day(2027, 6, 30));
 
         // Act
         List<SalaryAssignmentData> assignments = await _repository.GetSalaryAssignments();
 
         // Assert
-        Assert.Equal([
-            new SalaryAssignmentData(7, 1, 6, Day(2026, 9, 1), 1250m, 9, Day(2026, 11, 15), Day(2027, 6, 30)),
-            new SalaryAssignmentData(8, 1, 6, Day(2026, 10, 1), 1250m, null, null, Day(2027, 6, 30))
-        ], assignments.OrderBy(a => a.OrderId));
+        Assert.Equivalent(new[]
+        {
+            new SalaryAssignmentData(7, 1, 6, Day(2026, 9, 1), 1250m, 9, Day(2026, 11, 15), Day(2027, 6, 30), [2, 6]),
+            new SalaryAssignmentData(8, 1, 6, Day(2026, 10, 1), 1250m, null, null, Day(2027, 6, 30), [])
+        }, assignments.OrderBy(a => a.OrderId), true);
     }
 
     [Fact]
@@ -424,38 +427,6 @@ public sealed class SalaryRepositoryTests : IDisposable
         Assert.Equal([
             new HolidayData(Day(2020, 1, 7), true, null), new HolidayData(Day(2027, 5, 2), false, Day(2027, 12, 31))
         ], holidays.OrderBy(h => h.HolidayDate));
-    }
-
-    //ხელფასს მხოლოდ ცენტრის დასვენების დღეები სჭირდება, ოფიციალური არა (AppMimosiGe#16)
-    [Fact]
-    public async Task GetWeekDaysOrders_ReturnsTheOwnRestDaysOfEveryOrder()
-    {
-        // Arrange
-        AddAndSave(new WeekDaysOrder
-        {
-            Id = 1,
-            NumberYear = 26,
-            Number = 1,
-            EffectiveDate = Day(2026, 9, 1),
-            OrganizationName = "ორგანიზაცია",
-            SignerTitle = "დირექტორი",
-            SignerName = "ხელმომწერი",
-            CreatedByUserName = "admin",
-            Days =
-            [
-                new WeekDaysOrderDay { WeekDayId = 1, IsOwn = true },
-                new WeekDaysOrderDay { WeekDayId = 6, IsOfficial = true },
-                new WeekDaysOrderDay { WeekDayId = 7, IsOfficial = true, IsOwn = true }
-            ]
-        });
-
-        // Act
-        List<WeekDaysOrderData> orders = await _repository.GetWeekDaysOrders();
-
-        // Assert
-        WeekDaysOrderData order = Assert.Single(orders);
-        Assert.Equal(Day(2026, 9, 1), order.EffectiveDate);
-        Assert.Equal([1, 7], order.OwnRestWeekDayIds.Order());
     }
 
     [Fact]

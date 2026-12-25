@@ -8,15 +8,15 @@ namespace AppMimosiGe.Application.Salary.Models;
 ///     ბრძანებით დანიშნული ხელფასის მდგენელები უწყისისთვის (D223–D230), EF-ის გარეშე. კონტრაქტის თვე გაკვეთილების
 ///     ხელფასისაა: დარიცხვის თარიღის წინა თვე (NextMonth-ისას იმავე თვე), მდგენელი კი მხოლოდ იმ უწყისში იწერება, რომლის
 ///     დარიცხვის თარიღი SalaryDate-ია. დანიშვნის ხელფასი ამოქმედებიდან მოხსნის წინა დღემდე და კონტრაქტის დასრულებამდეა;
-///     მთელ თვეზე მდგენელი N = 0.8 × დარიცხულია, არასრულზე N × პერიოდის სამუშაო დღეები / თვის სამუშაო დღეები (D224).
+///     მთელ თვეზე მდგენელი N = 0.8 × დარიცხულია, არასრულზე N × პერიოდის სამუშაო დღეები / თვის სამუშაო დღეები (D224),
+///     სამუშაო დღეები კი დანიშვნის ბრძანებაში მონიშნული კვირის დღეებია (AppMimosiGe#16).
 ///     გამოყენებული ბრძანებებია დანიშვნა, რომელმაც მდგენელი შექმნა, და მოხსნა, რომელმაც თავისი დანიშვნის თანხა ამ თვეში
 ///     შეცვალა (D230)
 /// </summary>
 public static class SalaryOrderPartsCalculator
 {
     public static SalaryOrderPartsResult Calculate(DateTime chargeDate, IReadOnlyList<SalaryAssignmentData> assignments,
-        IReadOnlyDictionary<int, SalaryContractData> contracts, IReadOnlyCollection<HolidayData> holidays,
-        IReadOnlyCollection<WeekDaysOrderData> weekDaysOrders)
+        IReadOnlyDictionary<int, SalaryContractData> contracts, IReadOnlyCollection<HolidayData> holidays)
     {
         List<CalculatedSalaryOrderPart> parts = [];
         List<int> usedOrderIds = [];
@@ -38,7 +38,7 @@ public static class SalaryOrderPartsCalculator
                 continue;
             }
 
-            decimal amount = MonthAmount(assignment, monthStart, assignment.RemovalDate, holidays, weekDaysOrders);
+            decimal amount = MonthAmount(assignment, monthStart, assignment.RemovalDate, holidays);
             if (amount > 0m)
             {
                 parts.Add(new CalculatedSalaryOrderPart(assignment.OrderId, assignment.TeacherContractId,
@@ -47,7 +47,7 @@ public static class SalaryOrderPartsCalculator
             }
 
             if (assignment.RemovalOrderId is { } removalOrderId &&
-                MonthAmount(assignment, monthStart, null, holidays, weekDaysOrders) != amount)
+                MonthAmount(assignment, monthStart, null, holidays) != amount)
             {
                 usedOrderIds.Add(removalOrderId);
             }
@@ -58,7 +58,7 @@ public static class SalaryOrderPartsCalculator
 
     //დანიშვნის თანხა თვეში; removalDate: პირველი დღე ხელფასის გარეშე (null: მოხსნის გარეშე)
     private static decimal MonthAmount(SalaryAssignmentData assignment, DateTime monthStart, DateTime? removalDate,
-        IReadOnlyCollection<HolidayData> holidays, IReadOnlyCollection<WeekDaysOrderData> weekDaysOrders)
+        IReadOnlyCollection<HolidayData> holidays)
     {
         DateTime monthEnd = monthStart.AddMonths(1).AddDays(-1);
         DateTime from = assignment.StartDate.Date > monthStart ? assignment.StartDate.Date : monthStart;
@@ -84,10 +84,12 @@ public static class SalaryOrderPartsCalculator
             return monthNet;
         }
 
-        int monthWorkingDays = WorkingDays.Count(monthStart, monthEnd, holidays, weekDaysOrders);
+        IReadOnlyCollection<int> weekDayIds = assignment.WorkingWeekDayIds.Count == 0
+            ? WorkingDays.DefaultWeekDayIds
+            : assignment.WorkingWeekDayIds;
+        int monthWorkingDays = WorkingDays.Count(monthStart, monthEnd, holidays, weekDayIds);
         return monthWorkingDays == 0
             ? 0m
-            : SalaryCalculator.Money(monthNet * WorkingDays.Count(from, to, holidays, weekDaysOrders) /
-                                     monthWorkingDays);
+            : SalaryCalculator.Money(monthNet * WorkingDays.Count(from, to, holidays, weekDayIds) / monthWorkingDays);
     }
 }

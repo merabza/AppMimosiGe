@@ -42,11 +42,12 @@ public sealed class SalaryOrdersEndpointsTests
         OrderDate = First,
         TeacherContractId = 1,
         SalaryPartTypeId = 8,
-        GrossAmount = 1250m
+        GrossAmount = 1250m,
+        WorkingWeekDayIds = [1, 2, 3, 4, 5]
     };
 
     private static readonly SalaryOrderPrintResponse Print = new(5, 1, "26.5", First, First, "ორგანიზაცია",
-        "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "ხელფასი", 1250m, 25m, 245m, 980m, null, null, null);
+        "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "ხელფასი", 1250m, 25m, 245m, 980m, [1, 2], null, null, null);
 
     private static Mock<IQueryHandler<TQuery, TResponse>> QueryHandler<TQuery, TResponse>(Result<TResponse> result)
         where TQuery : IQuery<TResponse>
@@ -109,7 +110,7 @@ public sealed class SalaryOrdersEndpointsTests
     public async Task GetOne_Success_ReturnsOkAndPassesTheId()
     {
         // Arrange
-        var order = new SalaryOrderResponse(5, 1, "26.5", First, First, 1, null, 8, 1250m, 25m, 245m, 980m, null,
+        var order = new SalaryOrderResponse(5, 1, "26.5", First, First, 1, null, 8, 1250m, 25m, 245m, 980m, [1, 2], null,
             false);
         Mock<IQueryHandler<GetSalaryOrderQuery, SalaryOrderResponse>> handler =
             QueryHandler<GetSalaryOrderQuery, SalaryOrderResponse>(order);

@@ -188,23 +188,15 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             .ToDictionaryAsync(x => x.SptId, x => x.SptCountPlaceId, cancellationToken);
     }
 
-    //დანიშვნის ბრძანებები მოხსნის თარიღით (პირველი დღე ხელფასის გარეშე) და კონტრაქტის დასრულებით
+    //დანიშვნის ბრძანებები მოხსნის თარიღით (პირველი დღე ხელფასის გარეშე), კონტრაქტის დასრულებითა და სამუშაო კვირის დღეებით
     public Task<List<SalaryAssignmentData>> GetSalaryAssignments(CancellationToken cancellationToken = default)
     {
         return context.SalaryOrders.AsNoTracking().Where(o => o.OrderType == ESalaryOrderType.Assignment).Select(o =>
             new SalaryAssignmentData(o.Id, o.TeacherContractId, o.SalaryPartTypeId ?? 0, o.OrderDate,
                 o.GrossAmount ?? 0m, o.RemovalOrder == null ? (int?)null : o.RemovalOrder.Id,
-                o.RemovalOrder == null ? (DateTime?)null : o.RemovalOrder.OrderDate, o.TeacherContract.ContractEndDate))
+                o.RemovalOrder == null ? (DateTime?)null : o.RemovalOrder.OrderDate, o.TeacherContract.ContractEndDate,
+                o.SalaryOrderWeekDays.Select(d => d.WeekDayId).ToList()))
             .ToListAsync(cancellationToken);
-    }
-
-    public async Task<List<WeekDaysOrderData>> GetWeekDaysOrders(CancellationToken cancellationToken = default)
-    {
-        var rows = await context.WeekDaysOrders.AsNoTracking().Select(o => new
-        {
-            o.EffectiveDate, OwnRestWeekDayIds = o.Days.Where(d => d.IsOwn).Select(d => d.WeekDayId).ToList()
-        }).ToListAsync(cancellationToken);
-        return [.. rows.Select(r => new WeekDaysOrderData(r.EffectiveDate, r.OwnRestWeekDayIds))];
     }
 
     //მხოლოდ ცენტრის („ჩვენი“) დასვენება: მხოლოდ ოფიციალური დღე ხელფასის სამუშაო დღეა (AppMimosiGe#16)

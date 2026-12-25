@@ -33,7 +33,7 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
         List<SalaryContractData> contracts = await repository.GetContracts(cancellationToken);
         SalaryOrderPartsResult orderParts = SalaryOrderPartsCalculator.Calculate(header.ShChargeDate,
             await repository.GetSalaryAssignments(cancellationToken), contracts.ToDictionary(x => x.Id),
-            await repository.GetHolidays(cancellationToken), await repository.GetWeekDaysOrders(cancellationToken));
+            await repository.GetHolidays(cancellationToken));
 
         List<SalaryPartData> manualParts =
         [

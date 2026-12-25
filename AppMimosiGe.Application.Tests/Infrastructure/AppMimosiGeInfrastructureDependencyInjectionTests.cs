@@ -16,7 +16,6 @@ using AppMimosiGe.Application.Salary;
 using AppMimosiGe.Application.SalaryOrders;
 using AppMimosiGe.Application.StudentContracts;
 using AppMimosiGe.Application.TeacherContracts;
-using AppMimosiGe.Application.WeekDaysOrders;
 using AppMimosiGe.Application.WorkHours;
 using AppMimosiGe.Infrastructure.BankTransactions.BogBonline;
 using AppMimosiGe.Infrastructure.BankTransactions.TbcBis;
@@ -280,22 +279,6 @@ public sealed class AppMimosiGeInfrastructureDependencyInjectionTests
         ServiceDescriptor descriptor =
             Assert.Single(services, s => s.ServiceType == typeof(ISalaryOrdersRepository));
         Assert.Equal(typeof(SalaryOrdersRepository), descriptor.ImplementationType);
-        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
-    }
-
-    [Fact]
-    public void AddAppMimosiGeInfrastructure_RegistersWeekDaysOrdersRepositoryAsScoped()
-    {
-        // Arrange
-        var services = new ServiceCollection();
-
-        // Act
-        services.AddAppMimosiGeInfrastructure(null);
-
-        // Assert
-        ServiceDescriptor descriptor =
-            Assert.Single(services, s => s.ServiceType == typeof(IWeekDaysOrdersRepository));
-        Assert.Equal(typeof(WeekDaysOrdersRepository), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 

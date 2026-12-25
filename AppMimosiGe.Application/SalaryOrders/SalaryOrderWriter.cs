@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AppMimosiGe.Application.Salary.Models;
@@ -14,7 +16,8 @@ namespace AppMimosiGe.Application.SalaryOrders;
 ///     ბრძანების ველების შემოწმება ბაზით და ჩაწერა (შექმნა და შეცვლა). ფორმის წესებს (სახე, თარიღი, სავალდებულო ველები,
 ///     დადებითი თანხა) SalaryOrderRequestValidator უკვე ამოწმებს.
 ///     დანიშვნა: თანამშრომელი არსებობს და ინდ. მეწარმე არაა, თარიღი კონტრაქტის პერიოდშია, ხელფასის სახე დანამატის ტიპია
-///     (ტიპი 1-ის გარდა), დარიცხული უწყისის ბადეზეა (D225); საპენსიოს, საშემოსავლოს და ხელზე ასაღებს სერვერი ითვლის.
+///     (ტიპი 1-ის გარდა), დარიცხული უწყისის ბადეზეა (D225); საპენსიოს, საშემოსავლოს და ხელზე ასაღებს სერვერი ითვლის;
+///     სამუშაო კვირის დღეები მოთხოვნისაა (AppMimosiGe#16).
 ///     მოხსნა: დანიშვნა არსებობს, მას სხვა მოხსნა არ აქვს და მოხსნის თარიღი დანიშვნისაზე გვიანია (D223)
 /// </summary>
 public static class SalaryOrderWriter
@@ -61,7 +64,23 @@ public static class SalaryOrderWriter
         order.Pension2 = amounts.Pension2;
         order.IncomeTax = amounts.IncomeTax;
         order.NetAmount = amounts.NetAmount;
+        WriteWeekDays(order, request.WorkingWeekDayIds!);
         return null;
+    }
+
+    //უცვლელი დღეების ჩანაწერები რჩება: იშლება მხოლოდ მოხსნილი და ემატება მხოლოდ ახალი დღე
+    private static void WriteWeekDays(SalaryOrder order, IReadOnlyList<int> weekDayIds)
+    {
+        foreach (SalaryOrderWeekDay day in order.SalaryOrderWeekDays.Where(x => !weekDayIds.Contains(x.WeekDayId))
+                     .ToList())
+        {
+            order.SalaryOrderWeekDays.Remove(day);
+        }
+
+        foreach (int weekDayId in weekDayIds.Except(order.SalaryOrderWeekDays.Select(x => x.WeekDayId)).ToList())
+        {
+            order.SalaryOrderWeekDays.Add(new SalaryOrderWeekDay { WeekDayId = weekDayId });
+        }
     }
 
     private static Error? CheckEmployee(SalaryOrderEmployeeResponse? employee, DateTime orderDate)

@@ -14,7 +14,7 @@ using Xunit;
 namespace AppMimosiGe.Application.Tests.Infrastructure;
 
 //კონტრაქტები: 1 (Alpha Ann T1, საპენსიო), 2 (Beta Bob T2, ინდ. მეწარმე, დასრულება 30.06.2027). ბრძანებები: 7 (26.7,
-//დანიშვნა, 1-ს, ტიპი 8), 9 (26.9, 7-ის მოხსნა 01.01.2027-დან), 12 (26.10, დანიშვნა, 2-ს, ტიპი 3), 15 (25.30, დანიშვნა,
+//დანიშვნა, 1-ს, ტიპი 8, სამუშაო დღეები ორშაბათი და შაბათი), 9 (26.9, 7-ის მოხსნა 01.01.2027-დან), 12 (26.10, დანიშვნა, 2-ს, ტიპი 3), 15 (25.30, დანიშვნა,
 //2-ს, ტიპი 8). უწყისები: 1 (გადარიცხვა 04.12.2026, დათვლილია 12-ით), 2 (გადარიცხვა 05.01.2027, დათვლილია 7-ით, მისი
 //მდგენელი 30). მთვლელი: 26 → 10. მხოლოდ სინთეზური ადამიანები
 public sealed class SalaryOrdersRepositoryTests : IDisposable
@@ -88,6 +88,9 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
                 SignerName = "ხელმომწერი",
                 CreatedByUserName = "accountant"
             }, Assignment(12, 26, 10, 2, 3, Day(2026, 11, 1), 500m), Assignment(15, 25, 30, 2, 8, Day(2026, 9, 2), 100m));
+        _context.SalaryOrderWeekDays.AddRange(new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 6 },
+            new SalaryOrderWeekDay { SalaryOrderId = 7, WeekDayId = 1 },
+            new SalaryOrderWeekDay { SalaryOrderId = 12, WeekDayId = 3 });
         _context.SalaryOrderNumbers.Add(new SalaryOrderNumber { NumberYear = 26, LastNumber = 10 });
         _context.SalaryHeaders.AddRange(
             new SalaryHeader { ShId = 1, ShChargeDate = Day(2026, 12, 5), ShTransferDate = Day(2026, 12, 4) },
@@ -183,8 +186,9 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
         SalaryOrderResponse? order = await _repository.GetOrder(7, Day(2027, 1, 6));
 
         // Assert
+        Assert.Equal([1, 6], order!.WorkingWeekDayIds);
         Assert.Equal(new SalaryOrderResponse(7, 1, "26.7", Day(2026, 12, 1), Day(2026, 12, 1), 1, null, 8, 1250m, 25m,
-            250m, 980m, 9, true), order);
+            250m, 980m, order.WorkingWeekDayIds, 9, true), order);
     }
 
     [Fact]
@@ -200,8 +204,10 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
         SalaryOrderPrintResponse? print = await _repository.GetPrint(7);
 
         // Assert
+        Assert.Equal([1, 6], print!.WorkingWeekDayIds);
         Assert.Equal(new SalaryOrderPrintResponse(7, 1, "26.7", Day(2026, 12, 1), Day(2026, 12, 1), "ორგანიზაცია",
-            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "Director", 1250m, 25m, 250m, 980m, null, null, null), print);
+            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "Director", 1250m, 25m, 250m, 980m,
+            print.WorkingWeekDayIds, null, null, null), print);
     }
 
     [Fact]
@@ -211,9 +217,10 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
         SalaryOrderPrintResponse? print = await _repository.GetPrint(9);
 
         // Assert
+        Assert.Empty(print!.WorkingWeekDayIds);
         Assert.Equal(new SalaryOrderPrintResponse(9, 2, "26.9", Day(2026, 12, 20), Day(2027, 1, 1), "ორგანიზაცია",
-            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "Director", 1250m, 25m, 250m, 980m, "26.7",
-            Day(2026, 12, 1), Day(2026, 12, 1)), print);
+            "დირექტორი", "ხელმომწერი", "Ann Alpha", "T1", "Director", 1250m, 25m, 250m, 980m,
+            print.WorkingWeekDayIds, "26.7", Day(2026, 12, 1), Day(2026, 12, 1)), print);
     }
 
     [Fact]
@@ -280,7 +287,7 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetOrderForChange_IsTrackedWithItsRemovalAndParts()
+    public async Task GetOrderForChange_IsTrackedWithItsRemovalPartsAndWeekDays()
     {
         // Act
         SalaryOrder? order = await _repository.GetOrderForChange(7);
@@ -289,6 +296,7 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
         Assert.NotNull(order);
         Assert.Equal(9, order.RemovalOrder?.Id);
         Assert.Equal([30], order.SalaryParts.Select(p => p.SpId));
+        Assert.Equal([1, 6], order.SalaryOrderWeekDays.Select(d => d.WeekDayId).Order());
         Assert.Equal(EntityState.Unchanged, _context.Entry(order).State);
         Assert.Null(await _repository.GetOrderForChange(99));
     }

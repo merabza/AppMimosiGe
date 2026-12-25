@@ -16,7 +16,6 @@ using AppMimosiGe.Application.Salary;
 using AppMimosiGe.Application.SalaryOrders;
 using AppMimosiGe.Application.StudentContracts;
 using AppMimosiGe.Application.TeacherContracts;
-using AppMimosiGe.Application.WeekDaysOrders;
 using AppMimosiGe.Application.WorkHours;
 using AppMimosiGe.Infrastructure.BankTransactions.BogBonline;
 using AppMimosiGe.Infrastructure.BankTransactions.TbcBis;
@@ -56,7 +55,6 @@ public static class AppMimosiGeInfrastructureDependencyInjection
         services.AddScoped<IWorkHoursRepository, WorkHoursRepository>();
         services.AddScoped<ISalaryRepository, SalaryRepository>();
         services.AddScoped<ISalaryOrdersRepository, SalaryOrdersRepository>();
-        services.AddScoped<IWeekDaysOrdersRepository, WeekDaysOrdersRepository>();
         services.AddScoped<IHolidaysRepository, HolidaysRepository>();
         services.AddScoped<IReportsRepository, ReportsRepository>();
         services.AddScoped<IAcademicYearsRepository, AcademicYearsRepository>();

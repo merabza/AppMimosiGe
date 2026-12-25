@@ -1,3 +1,4 @@
+using System.Linq;
 using AppMimosiGeShared.Contracts.Errors;
 using AppMimosiGeShared.Contracts.V1.Requests;
 using FluentValidation;
@@ -6,8 +7,8 @@ using MimosiGeCore.Domain.Models;
 namespace AppMimosiGe.Application.SalaryOrders.Validation;
 
 /// <summary>
-///     ხელფასის ბრძანების ფორმა: სახე 1 ან 2, თარიღი შევსებულია; დანიშვნას თანამშრომელი, ხელფასის სახე და დადებითი
-///     დარიცხული სჭირდება, მოხსნას დანიშვნის ბრძანება. ბაზით შესამოწმებელ წესებს SalaryOrderWriter ამოწმებს
+///     ხელფასის ბრძანების ფორმა: სახე 1 ან 2, თარიღი შევსებულია; დანიშვნას თანამშრომელი, ხელფასის სახე, დადებითი
+///     დარიცხული და ერთი სამუშაო კვირის დღე მაინც სჭირდება, მოხსნას დანიშვნის ბრძანება. ბაზით შესამოწმებელ წესებს SalaryOrderWriter ამოწმებს
 /// </summary>
 public sealed class SalaryOrderRequestValidator : AbstractValidator<SalaryOrderRequest>
 {
@@ -32,6 +33,13 @@ public sealed class SalaryOrderRequestValidator : AbstractValidator<SalaryOrderR
             RuleFor(x => x.GrossAmount).Must(grossAmount => grossAmount is > 0m)
                 .WithErrorCode(SalaryOrderErrors.GrossAmountMustBePositive.Code)
                 .WithMessage(SalaryOrderErrors.GrossAmountMustBePositive.Description);
+
+            RuleFor(x => x.WorkingWeekDayIds).Cascade(CascadeMode.Stop).NotEmpty()
+                .WithErrorCode(SalaryOrderErrors.WorkingWeekDaysAreRequired.Code)
+                .WithMessage(SalaryOrderErrors.WorkingWeekDaysAreRequired.Description)
+                .Must(ids => ids!.All(id => id is >= 1 and <= 7) && ids!.Distinct().Count() == ids!.Count)
+                .WithErrorCode(SalaryOrderErrors.WorkingWeekDaysAreInvalid.Code)
+                .WithMessage(SalaryOrderErrors.WorkingWeekDaysAreInvalid.Description);
         });
 
         When(x => x.OrderType == (int)ESalaryOrderType.Removal,

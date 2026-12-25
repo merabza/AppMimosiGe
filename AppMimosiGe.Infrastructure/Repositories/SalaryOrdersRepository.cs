@@ -77,6 +77,7 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             o.Pension2,
             o.IncomeTax,
             o.NetAmount,
+            WorkingWeekDayIds = o.SalaryOrderWeekDays.OrderBy(d => d.WeekDayId).Select(d => d.WeekDayId).ToList(),
             RemovalOrderId = o.RemovalOrder == null ? (int?)null : o.RemovalOrder.Id,
             IsLocked = o.SalaryHeaderOrders.Any(l => l.SalaryHeader.ShTransferDate < today)
         }).SingleOrDefaultAsync(cancellationToken);
@@ -85,7 +86,8 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             ? null
             : new SalaryOrderResponse(row.Id, (int)row.OrderType, Number(row.NumberYear, row.Number), row.IssueDate,
                 row.OrderDate, row.TeacherContractId, row.AssignmentOrderId, row.SalaryPartTypeId, row.GrossAmount,
-                row.Pension2, row.IncomeTax, row.NetAmount, row.RemovalOrderId, row.IsLocked);
+                row.Pension2, row.IncomeTax, row.NetAmount, row.WorkingWeekDayIds, row.RemovalOrderId,
+                row.IsLocked);
     }
 
     //მოხსნისას ხელფასის სახე და თანხები მოსახსნელი დანიშვნისაა
@@ -115,7 +117,8 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             GrossAmount = o.AssignmentOrder == null ? o.GrossAmount : o.AssignmentOrder.GrossAmount,
             Pension2 = o.AssignmentOrder == null ? o.Pension2 : o.AssignmentOrder.Pension2,
             IncomeTax = o.AssignmentOrder == null ? o.IncomeTax : o.AssignmentOrder.IncomeTax,
-            NetAmount = o.AssignmentOrder == null ? o.NetAmount : o.AssignmentOrder.NetAmount
+            NetAmount = o.AssignmentOrder == null ? o.NetAmount : o.AssignmentOrder.NetAmount,
+            WorkingWeekDayIds = o.SalaryOrderWeekDays.OrderBy(d => d.WeekDayId).Select(d => d.WeekDayId).ToList()
         }).SingleOrDefaultAsync(cancellationToken);
 
         return row is null
@@ -124,7 +127,7 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
                 row.IssueDate, row.OrderDate, row.OrganizationName, row.SignerTitle, row.SignerName, row.EmployeeName,
                 row.ContractNumber, row.AssignmentTypeName ?? row.OwnTypeName ?? string.Empty, row.GrossAmount ?? 0m,
                 row.Pension2 ?? 0m, row.IncomeTax ?? 0m, row.NetAmount ?? 0m,
-                Number(row.AssignmentNumberYear, row.AssignmentNumber), row.AssignmentIssueDate,
+                row.WorkingWeekDayIds, Number(row.AssignmentNumberYear, row.AssignmentNumber), row.AssignmentIssueDate,
                 row.AssignmentOrderDate);
     }
 
@@ -194,7 +197,8 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
 
     public Task<SalaryOrder?> GetOrderForChange(int orderId, CancellationToken cancellationToken = default)
     {
-        return context.SalaryOrders.Include(o => o.RemovalOrder).Include(o => o.SalaryParts).AsSplitQuery()
+        return context.SalaryOrders.Include(o => o.RemovalOrder).Include(o => o.SalaryParts)
+            .Include(o => o.SalaryOrderWeekDays).AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
     }
 

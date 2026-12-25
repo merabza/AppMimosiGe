@@ -7,7 +7,7 @@ using Xunit;
 namespace AppMimosiGe.Application.Tests.Salary;
 
 //უწყისი 05.01.2027 დეკემბრის ხელფასს იხდის (NextMonth-ის კონტრაქტს იანვრისას). 2026 წლის დეკემბერში 27 სამუშაო დღეა
-//(კვირები 6, 13, 20, 27). დანიშვნის დარიცხული 1250-ია, ანუ N = 1000
+//(სამუშაო კვირა, თუ სხვა არ წერია, ორშაბათი–შაბათია; კვირები 6, 13, 20, 27). დანიშვნის დარიცხული 1250-ია, ანუ N = 1000
 public sealed class SalaryOrderPartsCalculatorTests
 {
     private const int Contract = 1;
@@ -25,14 +25,14 @@ public sealed class SalaryOrderPartsCalculatorTests
     private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
 
     private static SalaryAssignmentData Assignment(DateTime start, int orderId = 7, int contractId = Contract,
-        int? removalOrderId = null, DateTime? removalDate = null, DateTime? contractEndDate = null) =>
-        new(orderId, contractId, SalaryType, start, 1250m, removalOrderId, removalDate, contractEndDate);
+        int? removalOrderId = null, DateTime? removalDate = null, DateTime? contractEndDate = null,
+        int[]? weekDayIds = null) =>
+        new(orderId, contractId, SalaryType, start, 1250m, removalOrderId, removalDate, contractEndDate,
+            weekDayIds ?? [1, 2, 3, 4, 5, 6]);
 
     private static SalaryOrderPartsResult Calculate(IReadOnlyList<SalaryAssignmentData> assignments,
-        IReadOnlyCollection<HolidayData>? holidays = null, DateTime? chargeDate = null,
-        IReadOnlyCollection<WeekDaysOrderData>? weekDaysOrders = null) =>
-        SalaryOrderPartsCalculator.Calculate(chargeDate ?? ChargeDate, assignments, Contracts, holidays ?? [],
-            weekDaysOrders ?? []);
+        IReadOnlyCollection<HolidayData>? holidays = null, DateTime? chargeDate = null) =>
+        SalaryOrderPartsCalculator.Calculate(chargeDate ?? ChargeDate, assignments, Contracts, holidays ?? []);
 
     [Fact]
     public void Calculate_WholeMonth_GivesTheMonthlyNetBase()
@@ -53,14 +53,44 @@ public sealed class SalaryOrderPartsCalculatorTests
         Assert.Empty(result.UsedOrderIds);
     }
 
-    //AppMimosiGe#16: 15 დეკემბრიდან შაბათიც ისვენებს: თვეში 25 სამუშაო დღეა, 15–31 დეკემბერს 13
+    //AppMimosiGe#16: ერთ უწყისში თითო დანიშვნა თავისი კვირის დღეებით ითვლება: ორშაბათი–პარასკევი 13/23, ყოველდღე 17/31
     [Fact]
-    public void Calculate_WeekDaysOrder_ChangesTheWorkingDays()
+    public void Calculate_WorkingWeekDays_AreEachAssignmentsOwn()
     {
-        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 15))],
-            weekDaysOrders: [new WeekDaysOrderData(Day(2026, 12, 15), [6, 7])]);
+        SalaryOrderPartsResult result = Calculate([
+            Assignment(Day(2026, 12, 15), 7, weekDayIds: [1, 2, 3, 4, 5]),
+            Assignment(Day(2026, 12, 15), 8, weekDayIds: [1, 2, 3, 4, 5, 6, 7])
+        ]);
 
-        Assert.Equal(520m, Assert.Single(result.Parts).Amount);
+        Assert.Equal([565.2174m, 548.3871m], result.Parts.Select(p => p.Amount));
+    }
+
+    //დღეების შემოღებამდე გამოცემული დანიშვნა ორშაბათი–პარასკევით ითვლება
+    [Fact]
+    public void Calculate_AssignmentWithoutWeekDays_CountsMondayToFriday()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 15), weekDayIds: [])]);
+
+        Assert.Equal(565.2174m, Assert.Single(result.Parts).Amount);
+    }
+
+    //სრულ თვეს კვირის დღეები არ ცვლის
+    [Fact]
+    public void Calculate_WholeMonthOfOneWorkingWeekDay_GivesTheMonthlyNetBase()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 11, 1), weekDayIds: [3])]);
+
+        Assert.Equal(1000m, Assert.Single(result.Parts).Amount);
+    }
+
+    //სამუშაო დღეები მხოლოდ დანიშვნამდე იყო: 28–31 დეკემბერში კვირა არ არის
+    [Fact]
+    public void Calculate_PeriodWithoutItsWorkingWeekDays_GivesNothing()
+    {
+        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 12, 28), weekDayIds: [7])]);
+
+        Assert.Empty(result.Parts);
+        Assert.Empty(result.UsedOrderIds);
     }
 
     //15–31 დეკემბერი: 15 სამუშაო დღე (კვირები 20, 27)
