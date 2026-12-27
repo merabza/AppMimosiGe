@@ -6,8 +6,7 @@ namespace AppMimosiGe.Application.Salary.Models;
 
 /// <summary>
 ///     ბრძანებით დანიშნული ხელფასის მდგენელები უწყისისთვის (D223–D230), EF-ის გარეშე. კონტრაქტის თვე გაკვეთილების
-///     ხელფასისაა: დარიცხვის თარიღის წინა თვე (NextMonth-ისას იმავე თვე), მდგენელი კი მხოლოდ იმ უწყისში იწერება, რომლის
-///     დარიცხვის თარიღი SalaryDate-ია. დანიშვნის ხელფასი ამოქმედებიდან მოხსნის წინა დღემდე და კონტრაქტის დასრულებამდეა;
+///     ხელფასისაა: უწყისის ხელფასის თვე, NextMonth-ისას მისი შემდეგი (SalaryCalculator.ContractMonth). დანიშვნის ხელფასი ამოქმედებიდან მოხსნის წინა დღემდე და კონტრაქტის დასრულებამდეა;
 ///     მთელ თვეზე მდგენელი N = 0.8 × დარიცხულია, არასრულზე N × პერიოდის სამუშაო დღეები / თვის სამუშაო დღეები (D224),
 ///     სამუშაო დღეები კი დანიშვნის ბრძანებაში მონიშნული კვირის დღეებია (AppMimosiGe#16).
 ///     გამოყენებული ბრძანებებია დანიშვნა, რომელმაც მდგენელი შექმნა, და მოხსნა, რომელმაც თავისი დანიშვნის თანხა ამ თვეში
@@ -15,7 +14,7 @@ namespace AppMimosiGe.Application.Salary.Models;
 /// </summary>
 public static class SalaryOrderPartsCalculator
 {
-    public static SalaryOrderPartsResult Calculate(DateTime chargeDate, IReadOnlyList<SalaryAssignmentData> assignments,
+    public static SalaryOrderPartsResult Calculate(DateTime salaryMonth, IReadOnlyList<SalaryAssignmentData> assignments,
         IReadOnlyDictionary<int, SalaryContractData> contracts, IReadOnlyCollection<HolidayData> holidays)
     {
         List<CalculatedSalaryOrderPart> parts = [];
@@ -27,17 +26,7 @@ public static class SalaryOrderPartsCalculator
                 continue;
             }
 
-            DateTime monthStart = SalaryCalculator.LineMonthDate(chargeDate);
-            if (contract.NextMonth)
-            {
-                monthStart = monthStart.AddMonths(1);
-            }
-
-            if (SalaryCalculator.SalaryDate(monthStart, contract.NextMonth) != chargeDate)
-            {
-                continue;
-            }
-
+            DateTime monthStart = SalaryCalculator.ContractMonth(salaryMonth, contract.NextMonth);
             decimal amount = MonthAmount(assignment, monthStart, assignment.RemovalDate, holidays);
             if (amount > 0m)
             {

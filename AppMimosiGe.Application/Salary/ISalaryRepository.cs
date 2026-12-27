@@ -25,6 +25,10 @@ public interface ISalaryRepository
     Task<SalaryHeader?> GetHeaderWithDataForChange(int shId, CancellationToken cancellationToken = default);
 
     Task<bool> HeaderExists(int shId, CancellationToken cancellationToken = default);
+
+    //თვის უწყისი უკვე არსებობს; exceptShId: შესაცვლელი უწყისი, რომელიც არ ითვლება
+    Task<bool> MonthHasHeader(DateTime salaryMonth, int? exceptShId, CancellationToken cancellationToken = default);
+
     Task<bool> HeaderHasData(int shId, CancellationToken cancellationToken = default);
 
     Task<SalaryPart?> GetPartForChange(int spId, CancellationToken cancellationToken = default);

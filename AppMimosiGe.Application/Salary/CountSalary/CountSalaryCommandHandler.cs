@@ -31,7 +31,7 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
         }
 
         List<SalaryContractData> contracts = await repository.GetContracts(cancellationToken);
-        SalaryOrderPartsResult orderParts = SalaryOrderPartsCalculator.Calculate(header.ShChargeDate,
+        SalaryOrderPartsResult orderParts = SalaryOrderPartsCalculator.Calculate(header.ShSalaryMonth,
             await repository.GetSalaryAssignments(cancellationToken), contracts.ToDictionary(x => x.Id),
             await repository.GetHolidays(cancellationToken));
 
@@ -46,9 +46,9 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
             return duplicatesError;
         }
 
-        //ჩვეულებრივ კონტრაქტს წინა თვის გაკვეთილები ეკუთვნის, NextMonth-ისას იმავე თვისა
-        DateTime from = SalaryCalculator.LineMonthDate(header.ShChargeDate);
-        var input = new SalaryCalculationInput(header.ShChargeDate, contracts,
+        //ჩვეულებრივ კონტრაქტს უწყისის თვის გაკვეთილები ეკუთვნის, NextMonth-ისას შემდეგი თვისა
+        DateTime from = header.ShSalaryMonth;
+        var input = new SalaryCalculationInput(from, contracts,
             await repository.GetLessonRows(from, from.AddMonths(2), cancellationToken),
             (await repository.GetOperationMonths(cancellationToken)).ToHashSet(),
             await repository.GetHourRates(cancellationToken),

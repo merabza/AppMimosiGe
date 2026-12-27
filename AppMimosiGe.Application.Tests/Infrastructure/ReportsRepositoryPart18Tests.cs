@@ -348,7 +348,7 @@ public sealed class ReportsRepositoryPart18Tests : IDisposable
     private void SaveSalaryDetails()
     {
         Save(Group(100, "A1", 3, 2, 1), Group(101, "B1", 4, 1, 2),
-            new SalaryHeader { ShId = 1, ShChargeDate = October, ShTransferDate = October },
+            new SalaryHeader { ShId = 1, ShSalaryMonth = September, ShChargeDate = October, ShTransferDate = October },
             Line(1, 5, Day(2026, 8, 1)), Line(2, 5, September), Line(3, 6, October), Line(4, 6, Day(2026, 11, 1)),
             Detail(1, 1, 100), Detail(2, 2, 100), Detail(3, 3, 101), Detail(4, 4, 100));
         return;

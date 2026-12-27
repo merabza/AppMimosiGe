@@ -13,6 +13,7 @@ using AppMimosiGe.Application.Payments;
 using AppMimosiGe.Application.Reports;
 using AppMimosiGe.Application.Rights;
 using AppMimosiGe.Application.Salary;
+using AppMimosiGe.Application.SalaryDayOrders;
 using AppMimosiGe.Application.SalaryOrders;
 using AppMimosiGe.Application.StudentContracts;
 using AppMimosiGe.Application.TeacherContracts;
@@ -55,6 +56,7 @@ public static class AppMimosiGeInfrastructureDependencyInjection
         services.AddScoped<IWorkHoursRepository, WorkHoursRepository>();
         services.AddScoped<ISalaryRepository, SalaryRepository>();
         services.AddScoped<ISalaryOrdersRepository, SalaryOrdersRepository>();
+        services.AddScoped<ISalaryDayOrdersRepository, SalaryDayOrdersRepository>();
         services.AddScoped<IHolidaysRepository, HolidaysRepository>();
         services.AddScoped<IReportsRepository, ReportsRepository>();
         services.AddScoped<IAcademicYearsRepository, AcademicYearsRepository>();

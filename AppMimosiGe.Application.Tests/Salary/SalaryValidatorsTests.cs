@@ -29,8 +29,9 @@ public sealed class SalaryValidatorsTests
 
     private static string[] Codes(ValidationResult result) => [.. result.Errors.Select(e => e.ErrorCode)];
 
-    private static SalaryHeaderRequest Header(DateTime? charge = null, DateTime? transfer = null) =>
-        new() { ShChargeDate = charge ?? Fifth, ShTransferDate = transfer ?? Fifth };
+    private static SalaryHeaderRequest Header(DateTime? charge = null, DateTime? transfer = null,
+        DateTime? month = null) =>
+        new() { ShSalaryMonth = month ?? Fifth, ShChargeDate = charge ?? Fifth, ShTransferDate = transfer ?? Fifth };
 
     private static SalaryPartRequest Part(int teacherContractId = 7, int? typeId = 3) =>
         new() { TeacherContractId = teacherContractId, SalaryPartTypeId = typeId, SpAmount = 5m };
@@ -45,11 +46,15 @@ public sealed class SalaryValidatorsTests
     }
 
     [Fact]
-    public async Task HeaderValidators_EmptyDates_ReturnBothErrors()
+    public async Task HeaderValidators_EmptyMonthAndDates_ReturnAllErrors()
     {
         // Arrange
-        SalaryHeaderRequest request = Header(DateTime.MinValue, DateTime.MinValue);
-        string[] expected = [SalaryErrors.ChargeDateIsRequired.Code, SalaryErrors.TransferDateIsRequired.Code];
+        SalaryHeaderRequest request = Header(DateTime.MinValue, DateTime.MinValue, DateTime.MinValue);
+        string[] expected =
+        [
+            SalaryErrors.SalaryMonthIsRequired.Code, SalaryErrors.ChargeDateIsRequired.Code,
+            SalaryErrors.TransferDateIsRequired.Code
+        ];
 
         // Act + Assert
         Assert.Equal(expected,

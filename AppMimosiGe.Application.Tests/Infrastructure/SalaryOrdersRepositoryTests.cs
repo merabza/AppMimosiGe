@@ -93,8 +93,19 @@ public sealed class SalaryOrdersRepositoryTests : IDisposable
             new SalaryOrderWeekDay { SalaryOrderId = 12, WeekDayId = 3 });
         _context.SalaryOrderNumbers.Add(new SalaryOrderNumber { NumberYear = 26, LastNumber = 10 });
         _context.SalaryHeaders.AddRange(
-            new SalaryHeader { ShId = 1, ShChargeDate = Day(2026, 12, 5), ShTransferDate = Day(2026, 12, 4) },
-            new SalaryHeader { ShId = 2, ShChargeDate = Day(2027, 1, 5), ShTransferDate = Day(2027, 1, 5) });
+            new SalaryHeader
+            {
+                ShId = 1,
+                ShSalaryMonth = Day(2026, 11, 1),
+                ShChargeDate = Day(2026, 12, 5),
+                ShTransferDate = Day(2026, 12, 4)
+            }, new SalaryHeader
+            {
+                ShId = 2,
+                ShSalaryMonth = Day(2026, 12, 1),
+                ShChargeDate = Day(2027, 1, 5),
+                ShTransferDate = Day(2027, 1, 5)
+            });
         _context.SalaryHeaderOrders.AddRange(new SalaryHeaderOrder { ShId = 1, SalaryOrderId = 12 },
             new SalaryHeaderOrder { ShId = 2, SalaryOrderId = 7 });
         _context.SalaryParts.Add(new SalaryPart

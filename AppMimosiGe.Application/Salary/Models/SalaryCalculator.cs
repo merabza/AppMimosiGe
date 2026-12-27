@@ -8,7 +8,7 @@ namespace AppMimosiGe.Application.Salary.Models;
 ///     ხელფასის გამოთვლა (Access-ის SalaryModule.CountSalary და მისი query-ები), EF-ის გარეშე:
 ///     1. ჩატარებული გაკვეთილების ხელფასი (ტიპი 1): ყოველ გაუქმებულ (სტატუსი 2) გაკვეთილზე მასწავლებელი შემცვლელია,
 ///     თუ ჰყავს, საათები მოსწავლეების საათების მაქსიმუმი. ჯგუფი × მასწავლებელი × სქემა × თვე: საათების ჯამი × სქემის
-///     საათობრივი ხელფასი; მასწავლებელზე ჯამი უწყისში ხვდება, თუ მისი ხელფასის თარიღი დარიცხვის თარიღია;
+///     საათობრივი ხელფასი; მასწავლებელზე ჯამი უწყისში ხვდება, თუ გაკვეთილების თვე მისი კონტრაქტის თვეა (ContractMonth);
 ///     2. სტრიქონები ყველა კონტრაქტზე: დანამატები (N, დამრგვალებული) და გამოქვითვები (G) სამი სქემით;
 ///     3. სტრიქონის დეტალები ჯგუფებით: ჯგუფის თანხა, საათები და ერთი საათის ღირებულება
 /// </summary>
@@ -39,16 +39,11 @@ public static class SalaryCalculator
         return Math.Floor(sum * -25m) / -25m;
     }
 
-    //vR16TSBase4SalaryByLessonsForSalaryParts: თვის 1-ლი + 1 თვე + 4 დღე, NextMonth-ისას იმავე თვის 5 რიცხვი
-    public static DateTime SalaryDate(DateTime lessonMonth, bool nextMonth)
+    //თვე, რომლის ხელფასიც კონტრაქტს salaryMonth-ის უწყისში ეკუთვნის: უწყისის თვე, NextMonth-ისას მისი შემდეგი.
+    //Access-ი თვეს დარიცხვის თარიღით (შემდეგი თვის 5 რიცხვით) პოულობდა, აქ თვე უწყისშია (AppMimosiGe#15)
+    public static DateTime ContractMonth(DateTime salaryMonth, bool nextMonth)
     {
-        return (nextMonth ? lessonMonth : lessonMonth.AddMonths(1)).AddDays(4);
-    }
-
-    //სტრიქონის თვე (saMonthDate): დარიცხვის თარიღის წინა თვის 1-ლი რიცხვი
-    public static DateTime LineMonthDate(DateTime chargeDate)
-    {
-        return MonthStart(chargeDate).AddMonths(-1);
+        return nextMonth ? salaryMonth.AddMonths(1) : salaryMonth;
     }
 
     public static SalaryCalculationResult Calculate(SalaryCalculationInput input)
@@ -60,7 +55,7 @@ public static class SalaryCalculator
         [
             .. groupAmounts
                 .Where(x => contracts.TryGetValue(x.TeacherContractId, out SalaryContractData? contract) &&
-                            SalaryDate(x.MonthDate, contract.NextMonth) == input.ChargeDate)
+                            x.MonthDate == ContractMonth(input.SalaryMonth, contract.NextMonth))
                 .GroupBy(x => x.TeacherContractId).OrderBy(g => g.Key)
                 .Select(g => new CalculatedSalaryPart(g.Key, Money(g.Sum(x => x.Amount))))
         ];
@@ -71,7 +66,8 @@ public static class SalaryCalculator
             .. lessonParts.Select(x => new SalaryPartData(x.TeacherContractId, LessonSalaryPartTypeId, x.Amount))
         ];
 
-        DateTime monthDate = LineMonthDate(input.ChargeDate);
+        //სტრიქონის თვე (saMonthDate) უწყისის თვეა
+        DateTime monthDate = input.SalaryMonth;
         List<CalculatedSalaryLine> lines = [];
         foreach (SalaryContractData contract in input.Contracts.OrderBy(x => x.Id))
         {
@@ -105,7 +101,7 @@ public static class SalaryCalculator
 
         //NextMonth-ის კონტრაქტის ხელფასი იმავე თვის გაკვეთილებისაა, ამიტომ დეტალებიც იმ თვისაა (Access-ში წინა
         //თვისა იყო, D107)
-        DateTime detailsMonth = contract.NextMonth ? monthDate.AddMonths(1) : monthDate;
+        DateTime detailsMonth = ContractMonth(monthDate, contract.NextMonth);
         List<CalculatedSalaryLineDetail> details =
         [
             .. groupAmounts.Where(x => x.TeacherContractId == contract.Id && x.MonthDate == detailsMonth)
@@ -181,7 +177,7 @@ public static class SalaryCalculator
         ];
     }
 
-    private static DateTime MonthStart(DateTime date)
+    public static DateTime MonthStart(DateTime date)
     {
         return new DateTime(date.Year, date.Month, 1, 0, 0, 0, date.Kind);
     }

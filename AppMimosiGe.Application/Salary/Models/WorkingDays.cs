@@ -44,7 +44,7 @@ public static class WorkingDays
     }
 
     //WeekDays-ის Id: 1 = ორშაბათი … 7 = კვირა
-    private static int WeekDayId(DateTime day)
+    public static int WeekDayId(DateTime day)
     {
         return day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
     }

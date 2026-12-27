@@ -6,7 +6,7 @@ using Xunit;
 
 namespace AppMimosiGe.Application.Tests.Salary;
 
-//უწყისი 05.01.2027 დეკემბრის ხელფასს იხდის (NextMonth-ის კონტრაქტს იანვრისას). 2026 წლის დეკემბერში 27 სამუშაო დღეა
+//უწყისი 2026 წლის დეკემბრის ხელფასს იხდის (NextMonth-ის კონტრაქტს იანვრისას). 2026 წლის დეკემბერში 27 სამუშაო დღეა
 //(სამუშაო კვირა, თუ სხვა არ წერია, ორშაბათი–შაბათია; კვირები 6, 13, 20, 27). დანიშვნის დარიცხული 1250-ია, ანუ N = 1000
 public sealed class SalaryOrderPartsCalculatorTests
 {
@@ -14,7 +14,7 @@ public sealed class SalaryOrderPartsCalculatorTests
     private const int NextMonthContract = 2;
     private const int SalaryType = 8;
 
-    private static readonly DateTime ChargeDate = Day(2027, 1, 5);
+    private static readonly DateTime SalaryMonth = Day(2026, 12, 1);
 
     private static readonly Dictionary<int, SalaryContractData> Contracts = new()
     {
@@ -31,8 +31,8 @@ public sealed class SalaryOrderPartsCalculatorTests
             weekDayIds ?? [1, 2, 3, 4, 5, 6]);
 
     private static SalaryOrderPartsResult Calculate(IReadOnlyList<SalaryAssignmentData> assignments,
-        IReadOnlyCollection<HolidayData>? holidays = null, DateTime? chargeDate = null) =>
-        SalaryOrderPartsCalculator.Calculate(chargeDate ?? ChargeDate, assignments, Contracts, holidays ?? []);
+        IReadOnlyCollection<HolidayData>? holidays = null) =>
+        SalaryOrderPartsCalculator.Calculate(SalaryMonth, assignments, Contracts, holidays ?? []);
 
     [Fact]
     public void Calculate_WholeMonth_GivesTheMonthlyNetBase()
@@ -41,16 +41,6 @@ public sealed class SalaryOrderPartsCalculatorTests
 
         Assert.Equal([new CalculatedSalaryOrderPart(7, Contract, SalaryType, 1000m)], result.Parts);
         Assert.Equal([7], result.UsedOrderIds);
-    }
-
-    //გაკვეთილების ხელფასის მსგავსად მდგენელი მხოლოდ თვის 5 რიცხვის უწყისშია
-    [Fact]
-    public void Calculate_ChargeDateOtherThanTheFifth_GivesNothing()
-    {
-        SalaryOrderPartsResult result = Calculate([Assignment(Day(2026, 11, 1))], chargeDate: Day(2027, 1, 6));
-
-        Assert.Empty(result.Parts);
-        Assert.Empty(result.UsedOrderIds);
     }
 
     //AppMimosiGe#16: ერთ უწყისში თითო დანიშვნა თავისი კვირის დღეებით ითვლება: ორშაბათი–პარასკევი 13/23, ყოველდღე 17/31
@@ -215,9 +205,9 @@ public sealed class SalaryOrderPartsCalculatorTests
         Assert.Equal(538.4615m, Assert.Single(result.Parts).Amount);
     }
 
-    //NextMonth-ის კონტრაქტს იმავე (იანვრის) თვის ხელფასი ეკუთვნის
+    //NextMonth-ის კონტრაქტს შემდეგი (იანვრის) თვის ხელფასი ეკუთვნის
     [Fact]
-    public void Calculate_NextMonthContract_UsesTheChargeDateMonth()
+    public void Calculate_NextMonthContract_UsesTheNextMonth()
     {
         SalaryOrderPartsResult result = Calculate([
             Assignment(Day(2027, 1, 1), 7, NextMonthContract), Assignment(Day(2027, 1, 1), 8)

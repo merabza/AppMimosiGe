@@ -15,6 +15,7 @@ using AppMimosiGe.Application.Salary.GetTransferFile;
 using AppMimosiGe.Application.Salary.Models;
 using AppMimosiGe.Application.Salary.UpdateSalaryHeader;
 using AppMimosiGe.Application.Salary.UpdateSalaryPart;
+using AppMimosiGe.Application.SalaryDayOrders.GetSalaryDates;
 using AppMimosiGe.WebApi.Filters;
 using AppMimosiGeShared.Contracts.V1.Requests;
 using AppMimosiGeShared.Contracts.V1.Responses;
@@ -45,6 +46,7 @@ public static class SalaryEndpoints
             .RequireAuthorization().AddEndpointFilter<UserMustHaveSalaryRightsFilter>();
 
         group.MapGet(Routes.SalaryRoute.Headers, GetHeaders);
+        group.MapGet(Routes.SalaryRoute.Dates, GetDates);
         group.MapGet(Routes.SalaryRoute.FormLookups, GetFormLookups);
         group.MapGet(Routes.SalaryRoute.GetOne, GetOne);
         group.MapPost(Routes.SalaryRoute.Create, Create);
@@ -72,6 +74,16 @@ public static class SalaryEndpoints
         return result
             .Match<List<SalaryHeaderRowResponse>, Results<Ok<List<SalaryHeaderRowResponse>>, ProblemHttpResult>>(
                 success => TypedResults.Ok(success), failure => (ProblemHttpResult)CustomResults.Problem(failure));
+    }
+
+    // GET api/v1/salary/dates?month=yyyy-MM-dd
+    internal static async Task<Results<Ok<SalaryDatesResponse>, ProblemHttpResult>> GetDates(
+        [FromQuery] DateTime? month, IQueryHandler<GetSalaryDatesQuery, SalaryDatesResponse> handler,
+        CancellationToken cancellationToken = default)
+    {
+        Result<SalaryDatesResponse> result = await handler.Handle(new GetSalaryDatesQuery(month), cancellationToken);
+        return result.Match<SalaryDatesResponse, Results<Ok<SalaryDatesResponse>, ProblemHttpResult>>(
+            success => TypedResults.Ok(success), failure => (ProblemHttpResult)CustomResults.Problem(failure));
     }
 
     // GET api/v1/salary/formlookups

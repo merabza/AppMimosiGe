@@ -27,6 +27,7 @@ public static class AppMimosiGeApiDependencyInjection
         endpoints.UseWorkHoursEndpoints(debugLogger);
         endpoints.UseSalaryEndpoints(debugLogger);
         endpoints.UseSalaryOrdersEndpoints(debugLogger);
+        endpoints.UseSalaryDayOrdersEndpoints(debugLogger);
         endpoints.UseHolidaysEndpoints(debugLogger);
         endpoints.UseAcademicYearEndpoints(debugLogger);
         endpoints.UseReportsEndpoints(debugLogger);

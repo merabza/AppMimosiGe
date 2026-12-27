@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace AppMimosiGe.Application.Salary.Models;
 
 /// <summary>
-///     გამოთვლის საწყისი მონაცემები. LessonRows დარიცხვის თარიღის წინა და იმავე თვის გაკვეთილებია; OperationMonths
-///     სამუშაო თვეების პირველი რიცხვები; HourRates სქემის საათობრივი ხელფასი ხელზე; PartTypeCountPlaces ტიპის
+///     გამოთვლის საწყისი მონაცემები. SalaryMonth ხელფასის თვის პირველი რიცხვია (AppMimosiGe#15); LessonRows ამ და შემდეგი
+///     თვის გაკვეთილები; OperationMonths სამუშაო თვეების პირველი რიცხვები; HourRates სქემის საათობრივი ხელფასი ხელზე; PartTypeCountPlaces ტიპის
 ///     გამოთვლის ადგილი; ManualParts უწყისის ტიპი 1-ის გარდა ყველა მდგენელი: ხელით შეტანილი და ბრძანებით დანიშნული
 ///     ხელფასი (D227)
 /// </summary>
 public sealed record SalaryCalculationInput(
-    DateTime ChargeDate,
+    DateTime SalaryMonth,
     IReadOnlyList<SalaryContractData> Contracts,
     IReadOnlyList<SalaryLessonStudentRow> LessonRows,
     IReadOnlySet<DateTime> OperationMonths,

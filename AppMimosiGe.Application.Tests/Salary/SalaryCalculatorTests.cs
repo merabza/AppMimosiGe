@@ -15,7 +15,7 @@ public sealed class SalaryCalculatorTests
     private const int DeductionType = 4;
     private const int NotCountedType = 99;
 
-    private static readonly DateTime ChargeDate = new(2026, 10, 5, 0, 0, 0, DateTimeKind.Unspecified);
+    private static readonly DateTime September = new(2026, 9, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     private static readonly HashSet<DateTime> AllMonths =
     [
@@ -65,7 +65,7 @@ public sealed class SalaryCalculatorTests
         IReadOnlyList<SalaryLessonStudentRow> rows, IReadOnlyList<SalaryPartData>? parts = null,
         IReadOnlySet<DateTime>? months = null)
     {
-        return SalaryCalculator.Calculate(new SalaryCalculationInput(ChargeDate, contracts, rows, months ?? AllMonths,
+        return SalaryCalculator.Calculate(new SalaryCalculationInput(September, contracts, rows, months ?? AllMonths,
             Rates, CountPlaces, parts ?? []));
     }
 
@@ -136,26 +136,14 @@ public sealed class SalaryCalculatorTests
     }
 
     [Fact]
-    public void Calculate_NextMonthContractIsPaidForTheLessonsOfTheChargeMonth()
+    public void Calculate_NextMonthContractIsPaidForTheLessonsOfTheNextMonth()
     {
         // Act
         SalaryCalculationResult result = Calculate([Contract(3, nextMonth: true)],
             [Row(1, 3, Day(9, 10), 2f), Row(2, 3, Day(10, 2), 1f)]);
 
-        // Assert: 2026-10-05 = ოქტომბრის 1-ლი + 4 დღე
+        // Assert: სექტემბრის უწყისში ოქტომბრის გაკვეთილი
         Assert.Equal(8m, LessonAmount(result, 3));
-    }
-
-    [Fact]
-    public void Calculate_ChargeDateOtherThanTheFifthGetsNoLessonParts()
-    {
-        // Act
-        SalaryCalculationResult result = SalaryCalculator.Calculate(new SalaryCalculationInput(
-            new DateTime(2026, 10, 4, 0, 0, 0, DateTimeKind.Unspecified), [Contract(1)], [Row(1, 1, Day(9, 10), 2f)],
-            AllMonths, Rates, CountPlaces, []));
-
-        // Assert
-        Assert.Empty(result.LessonParts);
     }
 
     [Fact]
@@ -170,13 +158,13 @@ public sealed class SalaryCalculatorTests
     }
 
     [Theory]
-    [InlineData(9, false, "2026-10-05")]
-    [InlineData(9, true, "2026-09-05")]
-    [InlineData(12, false, "2027-01-05")]
-    public void SalaryDate_IsTheNextOrTheSameMonthsFifth(int month, bool nextMonth, string expected)
+    [InlineData(9, false, "2026-09-01")]
+    [InlineData(9, true, "2026-10-01")]
+    [InlineData(12, true, "2027-01-01")]
+    public void ContractMonth_IsTheSalaryMonthOrTheNextOne(int month, bool nextMonth, string expected)
     {
         Assert.Equal(DateTime.Parse(expected, CultureInfo.InvariantCulture),
-            SalaryCalculator.SalaryDate(new DateTime(2026, month, 1, 0, 0, 0, DateTimeKind.Unspecified), nextMonth));
+            SalaryCalculator.ContractMonth(new DateTime(2026, month, 1, 0, 0, 0, DateTimeKind.Unspecified), nextMonth));
     }
 
     // --- დამრგვალება ---

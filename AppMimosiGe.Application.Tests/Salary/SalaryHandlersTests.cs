@@ -65,7 +65,13 @@ public sealed class SalaryHandlersTests
 
     private SalaryHeader WithHeader(SalaryHeader? header = null)
     {
-        header ??= new SalaryHeader { ShId = 2, ShChargeDate = Day(2026, 10, 5), ShTransferDate = Day(2026, 10, 4) };
+        header ??= new SalaryHeader
+        {
+            ShId = 2,
+            ShSalaryMonth = Day(2026, 9, 1),
+            ShChargeDate = Day(2026, 10, 5),
+            ShTransferDate = Day(2026, 10, 4)
+        };
         _repository.Setup(r => r.GetHeaderForChange(header.ShId, It.IsAny<CancellationToken>())).ReturnsAsync(header);
         _repository.Setup(r => r.HeaderExists(header.ShId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         return header;
@@ -91,7 +97,7 @@ public sealed class SalaryHandlersTests
     public async Task GetHeaders_ReturnsTheRepositoryList()
     {
         // Arrange
-        List<SalaryHeaderRowResponse> headers = [new(1, Day(2026, 10, 5), Day(2026, 10, 5), 6, 3771.44m)];
+        List<SalaryHeaderRowResponse> headers = [new(1, Day(2026, 9, 1), Day(2026, 10, 5), Day(2026, 10, 5), 6, 3771.44m)];
         _repository.Setup(r => r.GetHeaders(It.IsAny<CancellationToken>())).ReturnsAsync(headers);
 
         // Act
@@ -126,7 +132,7 @@ public sealed class SalaryHandlersTests
     public async Task GetHeader_Found_ReturnsIt()
     {
         // Arrange
-        var header = new SalaryHeaderResponse(2, Day(2026, 10, 5), Day(2026, 10, 5), [], [], []);
+        var header = new SalaryHeaderResponse(2, Day(2026, 9, 1), Day(2026, 10, 5), Day(2026, 10, 5), [], [], []);
         _repository.Setup(r => r.GetHeader(2, It.IsAny<CancellationToken>())).ReturnsAsync(header);
 
         // Act
@@ -151,7 +157,7 @@ public sealed class SalaryHandlersTests
     }
 
     [Fact]
-    public async Task CreateHeader_StoresTheDatesWithoutTimeAndReturnsTheId()
+    public async Task CreateHeader_StoresTheMonthStartAndTheDatesWithoutTimeAndReturnsTheId()
     {
         // Arrange
         SalaryHeader? added = null;
@@ -163,17 +169,58 @@ public sealed class SalaryHandlersTests
         Result<int> result = await new CreateSalaryHeaderCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
             new CreateSalaryHeaderCommand(new SalaryHeaderRequest
             {
-                ShChargeDate = Day(2026, 11, 5, 13), ShTransferDate = Day(2026, 11, 4, 9)
+                ShSalaryMonth = Day(2026, 10, 17, 8),
+                ShChargeDate = Day(2026, 11, 5, 13),
+                ShTransferDate = Day(2026, 11, 4, 9)
             }), CancellationToken.None);
 
         // Assert
         Assert.Equal(4, result.Value);
-        Assert.Equal(Day(2026, 11, 5), added!.ShChargeDate);
+        Assert.Equal(Day(2026, 10, 1), added!.ShSalaryMonth);
+        Assert.Equal(Day(2026, 11, 5), added.ShChargeDate);
         Assert.Equal(Day(2026, 11, 4), added.ShTransferDate);
     }
 
+    //AppMimosiGe#15: თვეს ერთი უწყისი აქვს
     [Fact]
-    public async Task UpdateHeader_ChangesTheDates()
+    public async Task CreateHeader_MonthWithAHeader_ReturnsConflict()
+    {
+        // Arrange
+        _repository.Setup(r => r.MonthHasHeader(Day(2026, 10, 1), null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        // Act
+        Result<int> result = await new CreateSalaryHeaderCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            new CreateSalaryHeaderCommand(new SalaryHeaderRequest { ShSalaryMonth = Day(2026, 10, 1) }),
+            CancellationToken.None);
+
+        // Assert
+        AssertError(result, SalaryErrors.SalaryMonthHasHeader);
+        _repository.Verify(r => r.AddHeader(It.IsAny<SalaryHeader>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
+    [Fact]
+    public async Task UpdateHeader_MonthOfAnotherHeader_ReturnsConflict()
+    {
+        // Arrange
+        SalaryHeader header = WithHeader();
+        _repository.Setup(r => r.MonthHasHeader(Day(2026, 10, 1), 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        // Act
+        Result result = await new UpdateSalaryHeaderCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            new UpdateSalaryHeaderCommand(2, new SalaryHeaderRequest { ShSalaryMonth = Day(2026, 10, 1) }),
+            CancellationToken.None);
+
+        // Assert
+        AssertError(result, SalaryErrors.SalaryMonthHasHeader);
+        Assert.Equal(Day(2026, 9, 1), header.ShSalaryMonth);
+        VerifySaved(Times.Never());
+    }
+
+    [Fact]
+    public async Task UpdateHeader_ChangesTheMonthAndTheDates()
     {
         // Arrange
         SalaryHeader header = WithHeader();
@@ -181,11 +228,17 @@ public sealed class SalaryHandlersTests
         // Act
         Result result = await new UpdateSalaryHeaderCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
             new UpdateSalaryHeaderCommand(2,
-                new SalaryHeaderRequest { ShChargeDate = Day(2026, 12, 5, 8), ShTransferDate = Day(2026, 12, 6) }),
+                new SalaryHeaderRequest
+                {
+                    ShSalaryMonth = Day(2026, 11, 30),
+                    ShChargeDate = Day(2026, 12, 5, 8),
+                    ShTransferDate = Day(2026, 12, 6)
+                }),
             CancellationToken.None);
 
         // Assert
         Assert.True(result.IsSuccess);
+        Assert.Equal(Day(2026, 11, 1), header.ShSalaryMonth);
         Assert.Equal(Day(2026, 12, 5), header.ShChargeDate);
         Assert.Equal(Day(2026, 12, 6), header.ShTransferDate);
         VerifySaved(Times.Once());
@@ -468,8 +521,10 @@ public sealed class SalaryHandlersTests
         var header = new SalaryHeader
         {
             ShId = 2,
-            ShChargeDate = Day(2026, 10, 5),
-            ShTransferDate = Day(2026, 10, 5),
+            ShSalaryMonth = Day(2026, 9, 1),
+            //გამოთვლა თვით მუშაობს: დარიცხვის რიცხვი ნებისმიერია (AppMimosiGe#15)
+            ShChargeDate = Day(2026, 10, 12),
+            ShTransferDate = Day(2026, 10, 9),
             SalaryLines = [oldLine],
             SalaryParts = [oldLessonPart, manualPart]
         };

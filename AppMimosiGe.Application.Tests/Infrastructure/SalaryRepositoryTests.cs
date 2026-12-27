@@ -183,7 +183,13 @@ public sealed class SalaryRepositoryTests : IDisposable
 
     private static SalaryHeader Header(int id, DateTime chargeDate, DateTime transferDate)
     {
-        return new SalaryHeader { ShId = id, ShChargeDate = chargeDate, ShTransferDate = transferDate };
+        return new SalaryHeader
+        {
+            ShId = id,
+            ShSalaryMonth = Day(chargeDate.Year, chargeDate.Month, 1).AddMonths(-1),
+            ShChargeDate = chargeDate,
+            ShTransferDate = transferDate
+        };
     }
 
     private static SalaryLine Line(int id, int shId, int contractId, decimal net, decimal gross)
@@ -209,9 +215,9 @@ public sealed class SalaryRepositoryTests : IDisposable
 
         // Assert
         Assert.Equal([
-            new SalaryHeaderRowResponse(3, Day(2026, 9, 5), Day(2026, 9, 5), 0, 0m),
-            new SalaryHeaderRowResponse(1, Day(2026, 10, 5), Day(2026, 10, 4), 2, 148m),
-            new SalaryHeaderRowResponse(2, Day(2026, 11, 5), Day(2026, 11, 5), 1, 19m)
+            new SalaryHeaderRowResponse(3, Day(2026, 8, 1), Day(2026, 9, 5), Day(2026, 9, 5), 0, 0m),
+            new SalaryHeaderRowResponse(1, Day(2026, 9, 1), Day(2026, 10, 5), Day(2026, 10, 4), 2, 148m),
+            new SalaryHeaderRowResponse(2, Day(2026, 10, 1), Day(2026, 11, 5), Day(2026, 11, 5), 1, 19m)
         ], headers);
     }
 
@@ -223,8 +229,8 @@ public sealed class SalaryRepositoryTests : IDisposable
 
         // Assert
         Assert.NotNull(header);
-        Assert.Equal((1, Day(2026, 10, 5), Day(2026, 10, 4)),
-            (header.ShId, header.ShChargeDate, header.ShTransferDate));
+        Assert.Equal((1, Day(2026, 9, 1), Day(2026, 10, 5), Day(2026, 10, 4)),
+            (header.ShId, header.ShSalaryMonth, header.ShChargeDate, header.ShTransferDate));
         Assert.Equal([
             new SalaryPartResponse(22, 1, "Alpha Ann / T3.01", null, null, 1m, null, null),
             new SalaryPartResponse(20, 1, "Alpha Ann / T3.01", 1, "Lessons", 16m, null, null),
@@ -240,6 +246,17 @@ public sealed class SalaryRepositoryTests : IDisposable
             new SalaryLineDetailResponse(41, 30, "Alpha Ann / T3.01", 100, "G-100", 1.5f, 12m, 8m),
             new SalaryLineDetailResponse(40, 30, "Alpha Ann / T3.01", 200, "G-200", 0.5f, 4m, 8m)
         ], header.Details);
+    }
+
+    // the month's header, except the one being changed
+    [Theory]
+    [InlineData(9, null, true)]
+    [InlineData(9, 2, true)]
+    [InlineData(9, 1, false)]
+    [InlineData(12, null, false)]
+    public async Task MonthHasHeader_FindsAnotherHeaderOfTheMonth(int month, int? exceptShId, bool expected)
+    {
+        Assert.Equal(expected, await _repository.MonthHasHeader(Day(2026, month, 1), exceptShId));
     }
 
     // two headers on one charge date keep the order they were created in

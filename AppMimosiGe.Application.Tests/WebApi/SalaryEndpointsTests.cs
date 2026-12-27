@@ -16,6 +16,7 @@ using AppMimosiGe.Application.Salary.GetTransferFile;
 using AppMimosiGe.Application.Salary.Models;
 using AppMimosiGe.Application.Salary.UpdateSalaryHeader;
 using AppMimosiGe.Application.Salary.UpdateSalaryPart;
+using AppMimosiGe.Application.SalaryDayOrders.GetSalaryDates;
 using AppMimosiGe.WebApi.DependencyInjection;
 using AppMimosiGe.WebApi.Endpoints.V1;
 using AppMimosiGeShared.Contracts.Errors;
@@ -70,7 +71,7 @@ public sealed class SalaryEndpointsTests
     public async Task GetHeaders_Success_ReturnsOk()
     {
         // Arrange
-        List<SalaryHeaderRowResponse> headers = [new(1, Fifth, Fifth, 0, 0m)];
+        List<SalaryHeaderRowResponse> headers = [new(1, Fifth, Fifth, Fifth, 0, 0m)];
 
         // Act
         Results<Ok<List<SalaryHeaderRowResponse>>, ProblemHttpResult> result = await SalaryEndpoints.GetHeaders(
@@ -98,7 +99,7 @@ public sealed class SalaryEndpointsTests
     public async Task GetOne_Success_ReturnsOkAndPassesTheId()
     {
         // Arrange
-        var header = new SalaryHeaderResponse(2, Fifth, Fifth, [], [], []);
+        var header = new SalaryHeaderResponse(2, Fifth, Fifth, Fifth, [], [], []);
         Mock<IQueryHandler<GetSalaryHeaderQuery, SalaryHeaderResponse>> handler =
             QueryHandler<GetSalaryHeaderQuery, SalaryHeaderResponse>(header);
 
@@ -119,6 +120,34 @@ public sealed class SalaryEndpointsTests
 
         // Assert
         AssertProblem(result.Result, StatusCodes.Status404NotFound);
+    }
+
+    [Fact]
+    public async Task GetDates_Success_ReturnsOkAndPassesTheMonth()
+    {
+        // Arrange
+        var dates = new SalaryDatesResponse(Fifth, Fifth, "26.1");
+        Mock<IQueryHandler<GetSalaryDatesQuery, SalaryDatesResponse>> handler =
+            QueryHandler<GetSalaryDatesQuery, SalaryDatesResponse>(dates);
+
+        // Act
+        Results<Ok<SalaryDatesResponse>, ProblemHttpResult> result =
+            await SalaryEndpoints.GetDates(Fifth, handler.Object);
+
+        // Assert
+        Assert.Same(dates, Assert.IsType<Ok<SalaryDatesResponse>>(result.Result).Value);
+        handler.Verify(h => h.Handle(new GetSalaryDatesQuery(Fifth), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task GetDates_WithoutMonth_Returns400()
+    {
+        // Act
+        Results<Ok<SalaryDatesResponse>, ProblemHttpResult> result = await SalaryEndpoints.GetDates(null,
+            QueryHandler<GetSalaryDatesQuery, SalaryDatesResponse>(SalaryErrors.SalaryMonthIsRequired).Object);
+
+        // Assert
+        AssertProblem(result.Result, StatusCodes.Status400BadRequest);
     }
 
     [Fact]
@@ -398,6 +427,7 @@ public sealed class SalaryEndpointsTests
     // the routes the SPA calls, with their HTTP methods
     [Theory]
     [InlineData("api/v1/salary/headers", "GET")]
+    [InlineData("api/v1/salary/dates", "GET")]
     [InlineData("api/v1/salary/formlookups", "GET")]
     [InlineData("api/v1/salary/{shId:int}", "GET")]
     [InlineData("api/v1/salary/", "POST")]
@@ -436,7 +466,7 @@ public sealed class SalaryEndpointsTests
 
         // Assert
         List<RouteEndpoint> endpoints = EndpointsTestApp.MappedEndpoints(app);
-        Assert.Equal(13, endpoints.Count);
+        Assert.Equal(14, endpoints.Count);
         Assert.All(endpoints, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
     }
 

@@ -18,7 +18,7 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
     public Task<List<SalaryHeaderRowResponse>> GetHeaders(CancellationToken cancellationToken = default)
     {
         return context.SalaryHeaders.AsNoTracking().OrderBy(h => h.ShChargeDate).ThenBy(h => h.ShId).Select(h =>
-            new SalaryHeaderRowResponse(h.ShId, h.ShChargeDate, h.ShTransferDate, h.SalaryLines.Count,
+            new SalaryHeaderRowResponse(h.ShId, h.ShSalaryMonth, h.ShChargeDate, h.ShTransferDate, h.SalaryLines.Count,
                 h.SalaryLines.Sum(l => (decimal?)l.SaAmountNet) ?? 0m)).ToListAsync(cancellationToken);
     }
 
@@ -89,7 +89,8 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
                 new SalaryLineDetailResponse(d.SadId, d.SaId, d.EmployeeName, d.GroupId, d.GroupCode, d.SadHoursCount,
                     d.SadAmount, d.SadHourCost)).ToListAsync(cancellationToken);
 
-        return new SalaryHeaderResponse(header.ShId, header.ShChargeDate, header.ShTransferDate, parts, lines, details);
+        return new SalaryHeaderResponse(header.ShId, header.ShSalaryMonth, header.ShChargeDate, header.ShTransferDate,
+            parts, lines, details);
     }
 
     public Task<SalaryHeader?> GetHeaderForChange(int shId, CancellationToken cancellationToken = default)
@@ -106,6 +107,13 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
     public Task<bool> HeaderExists(int shId, CancellationToken cancellationToken = default)
     {
         return context.SalaryHeaders.AnyAsync(h => h.ShId == shId, cancellationToken);
+    }
+
+    public Task<bool> MonthHasHeader(DateTime salaryMonth, int? exceptShId,
+        CancellationToken cancellationToken = default)
+    {
+        return context.SalaryHeaders.AnyAsync(h => h.ShSalaryMonth == salaryMonth && h.ShId != exceptShId,
+            cancellationToken);
     }
 
     public async Task<bool> HeaderHasData(int shId, CancellationToken cancellationToken = default)

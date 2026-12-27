@@ -1,5 +1,9 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AppMimosiGe.Application.Salary.Models;
+using AppMimosiGeShared.Contracts.Errors;
+using AppMimosiGeShared.Contracts.V1.Requests;
 using MimosiGeCore.Domain.Models;
 using SystemTools.Application.Abstractions.Messaging;
 using SystemTools.Domain.Abstractions;
@@ -14,9 +18,18 @@ public sealed class CreateSalaryHeaderCommandHandler(ISalaryRepository repositor
     public async Task<Result<int>> Handle(CreateSalaryHeaderCommand command, CancellationToken cancellationToken)
     {
         //ვალიდატორი (ValidationDecorator) Request-ის null-ობას უკვე ამოწმებს
+        SalaryHeaderRequest request = command.Request!;
+        DateTime salaryMonth = SalaryCalculator.MonthStart(request.ShSalaryMonth);
+        if (await repository.MonthHasHeader(salaryMonth, null, cancellationToken))
+        {
+            return SalaryErrors.SalaryMonthHasHeader;
+        }
+
         var header = new SalaryHeader
         {
-            ShChargeDate = command.Request!.ShChargeDate.Date, ShTransferDate = command.Request.ShTransferDate.Date
+            ShSalaryMonth = salaryMonth,
+            ShChargeDate = request.ShChargeDate.Date,
+            ShTransferDate = request.ShTransferDate.Date
         };
         repository.AddHeader(header);
         await unitOfWork.SaveChangesAsync(cancellationToken);
