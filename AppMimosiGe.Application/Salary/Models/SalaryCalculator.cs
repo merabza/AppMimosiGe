@@ -9,7 +9,8 @@ namespace AppMimosiGe.Application.Salary.Models;
 ///     1. ჩატარებული გაკვეთილების ხელფასი (ტიპი 1): ყოველ გაუქმებულ (სტატუსი 2) გაკვეთილზე მასწავლებელი შემცვლელია,
 ///     თუ ჰყავს, საათები მოსწავლეების საათების მაქსიმუმი. ჯგუფი × მასწავლებელი × სქემა × თვე: საათების ჯამი × სქემის
 ///     საათობრივი ხელფასი; მასწავლებელზე ჯამი უწყისში ხვდება, თუ გაკვეთილების თვე მისი კონტრაქტის თვეა (ContractMonth);
-///     2. სტრიქონები ყველა კონტრაქტზე: დანამატები (N, დამრგვალებული) და გამოქვითვები (G) სამი სქემით;
+///     2. სტრიქონები ყველა კონტრაქტზე: დანამატები (N, დამრგვალებული) და გამოქვითვები (G) სამი სქემით; დაუბეგრავი
+///     მინიმუმის ნაშთს (AppMimosiGe#17) საშემოსავლო არ ედება, დარიცხული კი იგივე რჩება;
 ///     3. სტრიქონის დეტალები ჯგუფებით: ჯგუფის თანხა, საათები და ერთი საათის ღირებულება
 /// </summary>
 public static class SalaryCalculator
@@ -20,6 +21,7 @@ public static class SalaryCalculator
     private const int CancelledLessonStatusId = 2;
     private const int SalaryRsQuoteTypeId = 1;
     private const int IndividualEntrepreneurRsQuoteTypeId = 6;
+    private const decimal IncomeTaxRate = 0.2m;
 
     //Access-ის Currency (money) 4 ათწილადს ინახავს; CCur ტოლობისას ლუწზე ამრგვალებს
     public static decimal Money(decimal value)
@@ -69,10 +71,11 @@ public static class SalaryCalculator
         //სტრიქონის თვე (saMonthDate) უწყისის თვეა
         DateTime monthDate = input.SalaryMonth;
         List<CalculatedSalaryLine> lines = [];
+        var taxFreeBalance = new TaxFreeBalance(input.TaxFreeRemaining);
         foreach (SalaryContractData contract in input.Contracts.OrderBy(x => x.Id))
         {
             CalculatedSalaryLine? line = CalculateLine(contract, parts, input.PartTypeCountPlaces, monthDate,
-                groupAmounts);
+                groupAmounts, taxFreeBalance);
             if (line is not null)
             {
                 lines.Add(line);
@@ -90,25 +93,48 @@ public static class SalaryCalculator
             : RoundUpToFourHundredths(additions);
     }
 
-    //გასაცემი თანხა N-ითა და გამოქვითვების ჯამით
-    public static decimal NetAmount(SalaryContractData contract, decimal n, decimal deductions)
+    //საშემოსავლოთი დასაბეგრი თანხა (დარიცხული საპენსიოს გარეშე); ინდ. მეწარმეს უწყისი საშემოსავლოს არ უკავებს
+    public static decimal TaxBase(SalaryContractData contract, decimal n)
     {
         if (contract.IndEnt)
         {
-            return Money(n * 0.99m - deductions);
+            return 0m;
         }
 
-        return contract.PensionScheme ? Money(n * 0.98m - deductions) : n - deductions;
+        return Money(n * (contract.PensionScheme ? 1.225m : 1.25m));
+    }
+
+    //დასაბეგრი თანხის ნაწილი, რომელიც დაუბეგრავი მინიმუმის ნაშთში (available) ეტევა
+    public static decimal TaxFreeAmount(SalaryContractData contract, decimal n, decimal available)
+    {
+        return Math.Max(0m, Math.Min(TaxBase(contract, n), available));
+    }
+
+    //დასაბეგრი თანხის 20% დაუბეგრავი ნაწილის გარეშე. მის გარეშე თეთრამდე ზუსტია (N ბადეზეა), მასთან მრგვალდება
+    public static decimal IncomeTax(SalaryContractData contract, decimal n, decimal taxFreeAmount)
+    {
+        return Math.Round((TaxBase(contract, n) - taxFreeAmount) * IncomeTaxRate, 2, MidpointRounding.AwayFromZero);
+    }
+
+    //გასაცემი თანხა N-ითა და გამოქვითვების ჯამით; დაუკავებელი საშემოსავლო თანამშრომელს რჩება (AppMimosiGe#17)
+    public static decimal NetAmount(SalaryContractData contract, decimal n, decimal deductions, decimal taxFreeAmount)
+    {
+        return contract.IndEnt
+            ? Money(n * 0.99m - deductions)
+            : Money(TaxBase(contract, n) - IncomeTax(contract, n, taxFreeAmount) - deductions);
     }
 
     private static CalculatedSalaryLine? CalculateLine(SalaryContractData contract, List<SalaryPartData> parts,
-        IReadOnlyDictionary<int, int?> countPlaces, DateTime monthDate, List<GroupMonthAmount> groupAmounts)
+        IReadOnlyDictionary<int, int?> countPlaces, DateTime monthDate, List<GroupMonthAmount> groupAmounts,
+        TaxFreeBalance taxFreeBalance)
     {
         List<SalaryPartData> contractParts = [.. parts.Where(x => x.TeacherContractId == contract.Id)];
         decimal additions = SumByCountPlace(contractParts, countPlaces, AdditionCountPlaceId);
         decimal g = SumByCountPlace(contractParts, countPlaces, DeductionCountPlaceId);
         decimal n = RoundAdditions(contract, additions);
-        decimal net = NetAmount(contract, n, g);
+        decimal taxFreeAmount = taxFreeBalance.Use(contract, n);
+        decimal incomeTax = IncomeTax(contract, n, taxFreeAmount);
+        decimal net = NetAmount(contract, n, g, taxFreeAmount);
 
         //Access-ის პირობაა |N| ≥ 0.01 ან |G| ≥ 0.01. N 2-ის ან 0.04-ის ჯერადია, ამიტომ |N| ≥ 0.01 იგივეა, რაც N ≠ 0
         if (n == 0m && Math.Abs(g) < 0.01m)
@@ -128,18 +154,18 @@ public static class SalaryCalculator
         if (contract.IndEnt)
         {
             return new CalculatedSalaryLine(contract.Id, n, n, 0m, n, 0m, g, 0m, net, monthDate,
-                IndividualEntrepreneurRsQuoteTypeId, Money(n * 0.01m), details);
+                IndividualEntrepreneurRsQuoteTypeId, Money(n * 0.01m), 0m, details);
         }
 
         if (contract.PensionScheme)
         {
             return new CalculatedSalaryLine(contract.Id, n, Money(n * 1.25m), Money(n * 0.025m), Money(n * 1.225m),
-                Money(n * 0.245m), g, Money(n * 0.05m), net, monthDate, SalaryRsQuoteTypeId, 0m,
-                details);
+                incomeTax, g, Money(n * 0.05m), net, monthDate, SalaryRsQuoteTypeId, 0m,
+                taxFreeAmount, details);
         }
 
-        return new CalculatedSalaryLine(contract.Id, n, Money(n * 1.25m), 0m, Money(n * 1.25m), Money(n / 4m), g, 0m,
-            net, monthDate, SalaryRsQuoteTypeId, 0m, details);
+        return new CalculatedSalaryLine(contract.Id, n, Money(n * 1.25m), 0m, Money(n * 1.25m), incomeTax, g, 0m,
+            net, monthDate, SalaryRsQuoteTypeId, 0m, taxFreeAmount, details);
     }
 
     //Access-ში HourCost = თანხა / საათები; 0 საათზე Access-ის გამოთვლა შეცდომით წყდებოდა, აქ 0-ია

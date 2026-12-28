@@ -82,7 +82,8 @@ public static class SalaryFilesGenerator
                 .Append(CareCsv(row.LegalAddress ?? string.Empty)).Append(',').Append(CareCsv(row.CountryCode))
                 .Append(",4,")
                 .Append(CareCsv(row.RsQuoteTypeId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)).Append(',')
-                .Append(CareCsv(VbaNumber(row.AmountGross))).Append(",0,")
+                .Append(CareCsv(VbaNumber(row.AmountGross))).Append(',')
+                .Append(CareCsv(VbaNumber(row.TaxFreeAmount))).Append(',')
                 .Append(CareCsv(row.TransferDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)))
                 .Append(",20,0,0");
         }

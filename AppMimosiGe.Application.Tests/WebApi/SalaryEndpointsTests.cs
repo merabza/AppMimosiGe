@@ -313,7 +313,7 @@ public sealed class SalaryEndpointsTests
     public async Task Count_Success_ReturnsTheCounts()
     {
         // Arrange
-        var counts = new SalaryCountResponse(6, 6, 15, 2, 1, []);
+        var counts = new SalaryCountResponse(6, 6, 15, 2, 1, [], []);
         Mock<ICommandHandler<CountSalaryCommand, SalaryCountResponse>> handler =
             CommandHandler<CountSalaryCommand, SalaryCountResponse>(counts);
 

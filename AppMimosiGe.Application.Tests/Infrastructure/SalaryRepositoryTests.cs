@@ -535,7 +535,7 @@ public sealed class SalaryRepositoryTests : IDisposable
     [Fact]
     public async Task CalculationData_IsReadFromTheTables()
     {
-        Assert.Equal([new SalaryContractData(1, true, false, false), new SalaryContractData(2, false, true, true)],
+        Assert.Equal([new SalaryContractData(1, true, false, false, 1), new SalaryContractData(2, false, true, true, 2)],
             (await _repository.GetContracts()).OrderBy(c => c.Id));
         Assert.Equal([Day(2026, 9, 1)], await _repository.GetOperationMonths());
         Assert.Equal(new Dictionary<int, decimal> { [11] = 8m }, await _repository.GetHourRates());
@@ -620,9 +620,10 @@ public sealed class SalaryRepositoryTests : IDisposable
 
         // Assert
         Assert.Equal([
-            new DeclarationFileRow(30, "01000000001", null, "Ann", "Alpha", null, "268", 1, 125m, Day(2026, 10, 4)),
+            new DeclarationFileRow(30, "01000000001", null, "Ann", "Alpha", null, "268", 1, 125m, Day(2026, 10, 4),
+                0m),
             new DeclarationFileRow(31, "1000000002", "Ltd", "Bob", "Beta", "City, Street", "268", null, 60m,
-                Day(2026, 10, 4))
+                Day(2026, 10, 4), 0m)
         ], rows.OrderBy(r => r.SaId));
         Assert.Empty(await _repository.GetDeclarationFileRows(Day(2026, 10, 5), Day(2026, 11, 5)));
     }

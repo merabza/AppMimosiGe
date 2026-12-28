@@ -69,7 +69,8 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             .Select(x => new SalaryLineResponse(x.Line.SaId, x.Line.TeacherContractId, x.EmployeeName,
                 x.Line.SaNetAmountRound, x.Line.SaAmountGross, x.Line.SaPension2, x.Line.SaGrossMinusPension,
                 x.Line.SaIncomeTax, x.Line.SaGamokvitva, x.Line.SaPension4, x.Line.SaAmountNet, x.Line.SaMonthDate,
-                x.Line.RsQuoteTypeId, x.Line.SaIndividualIncomeTax)).ToListAsync(cancellationToken);
+                x.Line.RsQuoteTypeId, x.Line.SaIndividualIncomeTax,
+                x.Line.SaTaxFreeAmount)).ToListAsync(cancellationToken);
 
         List<SalaryLineDetailResponse> details = await context.SalaryLinesDetails.AsNoTracking()
             .Where(d => d.SalaryLine.ShId == shId).Select(d => new
@@ -161,7 +162,7 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
     public Task<List<SalaryContractData>> GetContracts(CancellationToken cancellationToken = default)
     {
         return context.TeacherContracts.AsNoTracking()
-            .Select(x => new SalaryContractData(x.Id, x.PensionScheme, x.IndEnt, x.NextMonth))
+            .Select(x => new SalaryContractData(x.Id, x.PensionScheme, x.IndEnt, x.NextMonth, x.TeacherHumanId))
             .ToListAsync(cancellationToken);
     }
 
@@ -235,6 +236,41 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
         ];
     }
 
+    public Task<List<TaxFreeOrderData>> GetTaxFreeOrders(DateTime transferDate,
+        CancellationToken cancellationToken = default)
+    {
+        return context.SalaryOrders.AsNoTracking().Where(o =>
+            (o.OrderType == ESalaryOrderType.TaxFreeMinimum ||
+             o.OrderType == ESalaryOrderType.TaxFreeMinimumCancellation) && o.OrderDate <= transferDate).Select(o =>
+            new TaxFreeOrderData(o.Id, o.TeacherContract.TeacherHumanId, o.OrderDate,
+                o.OrderType == ESalaryOrderType.TaxFreeMinimum ? o.TaxFreeAmount ?? 0m : 0m))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<Dictionary<int, decimal>> GetUsedTaxFreeAmounts(int shId, DateTime transferDate,
+        CancellationToken cancellationToken = default)
+    {
+        var yearStart = new DateTime(transferDate.Year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        return context.SalaryLines.AsNoTracking().Where(l =>
+                l.SaTaxFreeAmount != 0m && l.SalaryHeader.ShTransferDate >= yearStart &&
+                (l.SalaryHeader.ShTransferDate < transferDate ||
+                 l.SalaryHeader.ShTransferDate == transferDate && l.ShId < shId))
+            .GroupBy(l => l.TeacherContract.TeacherHumanId)
+            .Select(g => new { TeacherHumanId = g.Key, Amount = g.Sum(l => l.SaTaxFreeAmount) })
+            .ToDictionaryAsync(x => x.TeacherHumanId, x => x.Amount, cancellationToken);
+    }
+
+    public Task<List<DateTime>> GetLaterCountedMonths(int shId, DateTime transferDate,
+        IReadOnlyCollection<int> teacherHumanIds, CancellationToken cancellationToken = default)
+    {
+        var nextYearStart = new DateTime(transferDate.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        return context.SalaryHeaders.AsNoTracking().Where(h =>
+                h.ShTransferDate < nextYearStart &&
+                (h.ShTransferDate > transferDate || h.ShTransferDate == transferDate && h.ShId > shId) &&
+                h.SalaryLines.Any(l => teacherHumanIds.Contains(l.TeacherContract.TeacherHumanId)))
+            .OrderBy(h => h.ShSalaryMonth).Select(h => h.ShSalaryMonth).ToListAsync(cancellationToken);
+    }
+
     public Task<List<Payment>> GetSalaryPaymentsForChange(int shId, DateTime chargeDate,
         IReadOnlyCollection<int> scIds, CancellationToken cancellationToken = default)
     {
@@ -305,7 +341,7 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
                 l.TeacherContract.TeacherHuman.LegalName, l.TeacherContract.TeacherHuman.FirstName,
                 l.TeacherContract.TeacherHuman.LastName, l.TeacherContract.TeacherHuman.LegalAddress,
                 l.TeacherContract.RsCountry.Code, l.TeacherContract.RsQuoteTypeId, l.SaAmountGross,
-                l.SalaryHeader.ShTransferDate)).ToListAsync(cancellationToken);
+                l.SalaryHeader.ShTransferDate, l.SaTaxFreeAmount)).ToListAsync(cancellationToken);
     }
 
     public void AddHeader(SalaryHeader header)

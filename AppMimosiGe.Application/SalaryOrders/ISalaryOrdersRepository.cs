@@ -48,6 +48,10 @@ public interface ISalaryOrdersRepository
     Task<List<StudentTuitionOrder>> GetTuitionOrdersOfStudent(int studentHumanId,
         CancellationToken cancellationToken = default);
 
+    //კონტრაქტის ადამიანის (Humans) დაუბეგრავი მინიმუმისა და მისი გაუქმების ბრძანებები, ყველა მისი კონტრაქტით
+    Task<List<EmployeeTaxFreeOrder>> GetTaxFreeOrdersOfEmployee(int teacherContractId,
+        CancellationToken cancellationToken = default);
+
     //ხელფასის დარიცხვის რიცხვი ბოლო (ყველაზე გვიანი თარიღიდან მოქმედი) ბრძანებით; null: ბრძანება არ არის
     Task<int?> GetSalaryDay(CancellationToken cancellationToken = default);
 

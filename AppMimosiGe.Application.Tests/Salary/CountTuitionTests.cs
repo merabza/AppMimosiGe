@@ -52,7 +52,10 @@ public sealed class CountTuitionTests
         _header.SalaryParts.Add(Part(20, Addition, 1000m, null));
         _repository.Setup(r => r.GetHeaderWithDataForChange(2, It.IsAny<CancellationToken>())).ReturnsAsync(_header);
         _repository.Setup(r => r.GetContracts(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new SalaryContractData(1, true, false, false)]);
+            .ReturnsAsync([new SalaryContractData(1, true, false, false, 1)]);
+        _repository.Setup(r => r.GetTaxFreeOrders(It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetUsedTaxFreeAmounts(It.IsAny<int>(), It.IsAny<DateTime>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<int, decimal>());
         _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetLessonRows(It.IsAny<DateTime>(), It.IsAny<DateTime>(),

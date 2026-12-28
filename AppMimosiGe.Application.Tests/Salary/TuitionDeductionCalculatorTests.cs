@@ -16,10 +16,12 @@ public sealed class TuitionDeductionCalculatorTests
     //კონტრაქტები: 1 საპენსიოში ჩართული, 2 ჩაურთველი, 3 ინდ. მეწარმე
     private static readonly Dictionary<int, SalaryContractData> Contracts = new()
     {
-        [1] = new SalaryContractData(1, true, false, false),
-        [2] = new SalaryContractData(2, false, false, false),
-        [3] = new SalaryContractData(3, false, true, false)
+        [1] = new SalaryContractData(1, true, false, false, 1),
+        [2] = new SalaryContractData(2, false, false, false, 2),
+        [3] = new SalaryContractData(3, false, true, false, 3)
     };
+
+    private static readonly Dictionary<int, decimal> NoTaxFree = [];
 
     //ბრძანების, მოსწავლისა და კონტრაქტის Id ერთი და იგივეა
     private static TuitionOrderData Order(int id, decimal percent, int employee = 1) =>
@@ -27,17 +29,18 @@ public sealed class TuitionDeductionCalculatorTests
 
     private static List<TuitionDeduction> Calculate(IEnumerable<TuitionOrderData> orders,
         Dictionary<int, decimal> debts, params SalaryPartData[] parts) =>
-        TuitionDeductionCalculator.Calculate(orders, debts, Contracts, parts, CountPlaces);
+        TuitionDeductionCalculator.Calculate(orders, debts, Contracts, parts, CountPlaces, NoTaxFree);
 
     private static (int, decimal, decimal)[] Amounts(List<TuitionDeduction> deductions) =>
         [.. deductions.Select(x => (x.Order.OrderId, x.Amount, x.Bonus))];
 
-    private static decimal Net(int employee, decimal additions, decimal deductions, List<TuitionDeduction> tuition)
+    private static decimal Net(int employee, decimal additions, decimal deductions, List<TuitionDeduction> tuition,
+        decimal taxFree = 0m)
     {
         SalaryContractData contract = Contracts[employee];
-        return SalaryCalculator.NetAmount(contract,
-            SalaryCalculator.RoundAdditions(contract, additions + tuition.Sum(x => x.Bonus)),
-            deductions + tuition.Sum(x => x.Amount));
+        decimal n = SalaryCalculator.RoundAdditions(contract, additions + tuition.Sum(x => x.Bonus));
+        return SalaryCalculator.NetAmount(contract, n, deductions + tuition.Sum(x => x.Amount),
+            SalaryCalculator.TaxFreeAmount(contract, n, taxFree));
     }
 
     [Fact]
@@ -133,6 +136,10 @@ public sealed class TuitionDeductionCalculatorTests
     //ყველა თეთრიანი ჯამის გადარჩევით: უფრო დიდი ჯამი, რომელზეც 1 ლარი რჩება, არ არსებობს
     [Theory]
     [InlineData(1, "100", "0", "50", "50", "150", "250")]
+    [InlineData(1, "100", "0", "50", "50", "250", "350", "5000")]
+    [InlineData(1, "37.77", "3.33", "33.33", "66.67", "101.01", "157.13", "60.55")]
+    [InlineData(1, "12.5", "0", "99", "0", "80", "190.09", "33.33")]
+    [InlineData(2, "55.55", "1.11", "12.5", "87.5", "170.07", "330", "100")]
     [InlineData(1, "37.77", "3.33", "33.33", "66.67", "101.01", "57.13")]
     [InlineData(1, "12.5", "0", "99", "1", "80", "90.09")]
     [InlineData(1, "64.4", "20", "90", "95", "720.35", "599.95")]
@@ -140,7 +147,7 @@ public sealed class TuitionDeductionCalculatorTests
     [InlineData(2, "20", "0", "100", "0", "33.33", "66.66")]
     [InlineData(3, "48.21", "0", "75", "25", "111.11", "77.77")]
     public void ReducedTotal_IsTheLargestPossible(int employee, string additions, string deductions,
-        string firstPercent, string secondPercent, string firstDebt, string secondDebt)
+        string firstPercent, string secondPercent, string firstDebt, string secondDebt, string taxFree = "0")
     {
         // Arrange
         decimal add = Number(additions);
@@ -152,18 +159,61 @@ public sealed class TuitionDeductionCalculatorTests
         var debts = new Dictionary<int, decimal> { [10] = Number(firstDebt), [11] = Number(secondDebt) };
 
         // Act
-        List<TuitionDeduction> result = Calculate(orders, debts, new SalaryPartData(employee, Addition, add),
-            new SalaryPartData(employee, Deduction, deduct));
+        decimal free = Number(taxFree);
+        List<TuitionDeduction> result = TuitionDeductionCalculator.Calculate(orders, debts, Contracts,
+            [new SalaryPartData(employee, Addition, add), new SalaryPartData(employee, Deduction, deduct)], CountPlaces,
+            new Dictionary<int, decimal> { [employee] = free });
 
         // Assert
         decimal total = result.Sum(x => x.Amount);
         decimal full = debts.Values.Sum();
         Assert.True(total < full);
-        Assert.True(Net(employee, add, deduct, result) >= 1m);
+        Assert.True(Net(employee, add, deduct, result, free) >= 1m);
         for (decimal larger = total + 0.01m; larger <= full; larger += 0.01m)
         {
-            Assert.True(Net(employee, add, deduct, Split(orders, debts, larger)) < 1m, $"{larger}");
+            Assert.True(Net(employee, add, deduct, Split(orders, debts, larger), free) < 1m, $"{larger}");
         }
+    }
+
+    //AppMimosiGe#17: ერთი ადამიანის ორი კონტრაქტი. N = 100, დასაბეგრი 122.5: პირველი ნაშთს მთლიანად ხარჯავს (ხელზე
+    //122.5), მეორეს აღარაფერი რჩება (ხელზე 98)
+    [Fact]
+    public void ContractsOfOnePerson_ShareTheTaxFreeRemainder()
+    {
+        // Arrange
+        var contracts = new Dictionary<int, SalaryContractData>
+        {
+            [2] = new SalaryContractData(2, true, false, false, 9), [1] = new SalaryContractData(1, true, false, false, 9)
+        };
+
+        // Act
+        List<TuitionDeduction> result = TuitionDeductionCalculator.Calculate([Order(10, 0m), Order(11, 0m, 2)],
+            new Dictionary<int, decimal> { [10] = 500m, [11] = 500m }, contracts,
+            [new SalaryPartData(1, Addition, 100m), new SalaryPartData(2, Addition, 100m)], CountPlaces,
+            new Dictionary<int, decimal> { [9] = 122.5m });
+
+        // Assert
+        Assert.Equal([(10, 121.5m, 0m), (11, 97m, 0m)], Amounts(result));
+    }
+
+    //პირველი კონტრაქტის ბონუსი (100) მის დასაბეგრსაც ზრდის: N = 1100, დასაბეგრი 1347.5, ნაშთი მთლიანად იხარჯება
+    [Fact]
+    public void BonusOfTheFirstContract_SpendsTheSharedTaxFreeRemainder()
+    {
+        // Arrange
+        var contracts = new Dictionary<int, SalaryContractData>
+        {
+            [1] = new SalaryContractData(1, true, false, false, 9), [2] = new SalaryContractData(2, true, false, false, 9)
+        };
+
+        // Act
+        List<TuitionDeduction> result = TuitionDeductionCalculator.Calculate([Order(10, 100m), Order(11, 0m, 2)],
+            new Dictionary<int, decimal> { [10] = 100m, [11] = 500m }, contracts,
+            [new SalaryPartData(1, Addition, 1000m), new SalaryPartData(2, Addition, 100m)], CountPlaces,
+            new Dictionary<int, decimal> { [9] = 1347.5m });
+
+        // Assert
+        Assert.Equal([(10, 100m, 100m), (11, 97m, 0m)], Amounts(result));
     }
 
     private static decimal Number(string text) =>

@@ -88,7 +88,7 @@ public static class TuitionOrderWriter
     }
 
     //ინდ. მეწარმესაც შეიძლება საფასური დაუკავდეს, ამიტომ ხელფასის დანიშვნისგან განსხვავებით აქ არ იკრძალება
-    private static Error? CheckEmployee(SalaryOrderEmployeeResponse? employee, DateTime orderDate)
+    internal static Error? CheckEmployee(SalaryOrderEmployeeResponse? employee, DateTime orderDate)
     {
         if (employee is null)
         {

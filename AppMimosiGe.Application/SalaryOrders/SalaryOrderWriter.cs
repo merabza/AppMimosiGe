@@ -18,7 +18,8 @@ namespace AppMimosiGe.Application.SalaryOrders;
 ///     დანიშვნა: თანამშრომელი არსებობს და ინდ. მეწარმე არაა, თარიღი კონტრაქტის პერიოდშია, ხელფასის სახე დანამატის ტიპია
 ///     (ტიპი 1-ის გარდა), დარიცხული უწყისის ბადეზეა (D225); საპენსიოს, საშემოსავლოს და ხელზე ასაღებს სერვერი ითვლის;
 ///     სამუშაო კვირის დღეები მოთხოვნისაა (AppMimosiGe#16).
-///     მოხსნა: დანიშვნა არსებობს, მას სხვა მოხსნა არ აქვს და მოხსნის თარიღი დანიშვნისაზე გვიანია (D223)
+///     მოხსნა: დანიშვნა არსებობს, მას სხვა მოხსნა არ აქვს და მოხსნის თარიღი დანიშვნისაზე გვიანია (D223).
+///     სწავლის საფასურის ბრძანებას TuitionOrderWriter წერს, დაუბეგრავი მინიმუმისას კი TaxFreeOrderWriter
 /// </summary>
 public static class SalaryOrderWriter
 {
@@ -30,6 +31,8 @@ public static class SalaryOrderWriter
             ESalaryOrderType.Assignment => await WriteAssignment(repository, order, request, cancellationToken),
             ESalaryOrderType.TuitionDeduction => await TuitionOrderWriter.Write(repository, order, request, today,
                 cancellationToken),
+            ESalaryOrderType.TaxFreeMinimum or ESalaryOrderType.TaxFreeMinimumCancellation =>
+                await TaxFreeOrderWriter.Write(repository, order, request, cancellationToken),
             _ => await WriteRemoval(repository, order, request, cancellationToken)
         };
     }

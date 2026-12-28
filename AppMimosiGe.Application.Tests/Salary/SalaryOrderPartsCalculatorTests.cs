@@ -18,8 +18,8 @@ public sealed class SalaryOrderPartsCalculatorTests
 
     private static readonly Dictionary<int, SalaryContractData> Contracts = new()
     {
-        [Contract] = new SalaryContractData(Contract, true, false, false),
-        [NextMonthContract] = new SalaryContractData(NextMonthContract, true, false, true)
+        [Contract] = new SalaryContractData(Contract, true, false, false, Contract),
+        [NextMonthContract] = new SalaryContractData(NextMonthContract, true, false, true, NextMonthContract)
     };
 
     private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);

@@ -15,10 +15,19 @@ public sealed class DeclarationXmlFileGeneratorTests
 
     private static DeclarationFileRow Declaration(int saId, string personalId = "1001012345",
         string? legalAddress = "თბილისი, ვაკე", int? rsQuoteTypeId = 1, decimal gross = 4772.5m,
-        string? legalName = null)
+        string? legalName = null, decimal taxFree = 0m)
     {
         return new DeclarationFileRow(saId, personalId, legalName, "ანა", "ბერიძე", legalAddress, "268", rsQuoteTypeId,
-            gross, new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Unspecified));
+            gross, new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Unspecified), taxFree);
+    }
+
+    [Fact]
+    public void File_WritesTheTaxFreeAmountAsOtherBenefits()
+    {
+        XElement row = Table(DeclarationXmlFileGenerator.File([Declaration(1, taxFree: 1100.5m)])).Elements(Ss + "Row")
+            .Last();
+
+        Assert.Equal("1100.5", row.Elements(Ss + "Cell").ElementAt(8).Value);
     }
 
     private static XElement Table(byte[] content)

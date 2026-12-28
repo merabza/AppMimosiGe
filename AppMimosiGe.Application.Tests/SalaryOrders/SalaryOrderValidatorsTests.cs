@@ -53,12 +53,55 @@ public sealed class SalaryOrderValidatorsTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(4)]
+    [InlineData(6)]
     public void UnknownOrderType_IsAnError(int orderType)
     {
         string[] codes = ErrorCodes(new SalaryOrderRequest { OrderType = orderType, OrderDate = OrderDate });
 
         Assert.Equal([SalaryOrderErrors.OrderTypeIsInvalid.Code], codes);
+    }
+
+    //AppMimosiGe#17
+    [Theory]
+    [InlineData("6000", true)]
+    [InlineData("0.01", true)]
+    [InlineData("0", false)]
+    [InlineData("-1", false)]
+    [InlineData("10.001", false)]
+    [InlineData(null, false)]
+    public void TaxFreeMinimum_NeedsAPositiveAmountInTetri(string? amount, bool valid)
+    {
+        string[] codes = ErrorCodes(new SalaryOrderRequest
+        {
+            OrderType = (int)ESalaryOrderType.TaxFreeMinimum,
+            OrderDate = OrderDate,
+            TeacherContractId = 1,
+            TaxFreeAmount = amount is null ? null : decimal.Parse(amount, CultureInfo.InvariantCulture)
+        });
+
+        Assert.Equal(valid ? [] : [SalaryOrderErrors.TaxFreeAmountIsInvalid.Code], codes);
+    }
+
+    [Theory]
+    [InlineData(ESalaryOrderType.TaxFreeMinimum)]
+    [InlineData(ESalaryOrderType.TaxFreeMinimumCancellation)]
+    public void TaxFreeOrders_NeedAnEmployee(ESalaryOrderType orderType)
+    {
+        string[] codes = ErrorCodes(new SalaryOrderRequest
+        {
+            OrderType = (int)orderType, OrderDate = OrderDate, TaxFreeAmount = 6000m
+        });
+
+        Assert.Equal([SalaryOrderErrors.EmployeeIsRequired.Code], codes);
+    }
+
+    [Fact]
+    public void TaxFreeMinimumCancellation_NeedsNoAmount()
+    {
+        Assert.Empty(ErrorCodes(new SalaryOrderRequest
+        {
+            OrderType = (int)ESalaryOrderType.TaxFreeMinimumCancellation, OrderDate = OrderDate, TeacherContractId = 1
+        }));
     }
 
     [Fact]

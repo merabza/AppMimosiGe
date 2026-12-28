@@ -136,7 +136,8 @@ public static class DeclarationXmlFileGenerator
             SalaryFilesGenerator.FormatPersonalId(row.PersonalId), row.LegalName ?? row.FirstName, row.LastName,
             row.LegalAddress ?? string.Empty, row.CountryCode, "4",
             row.RsQuoteTypeId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            SalaryFilesGenerator.VbaNumber(row.AmountGross), "0",
+            SalaryFilesGenerator.VbaNumber(row.AmountGross),
+            SalaryFilesGenerator.VbaNumber(row.TaxFreeAmount),
             row.TransferDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), "20", "0", "0"
         ];
     }

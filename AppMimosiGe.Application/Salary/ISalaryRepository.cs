@@ -58,6 +58,18 @@ public interface ISalaryRepository
     //სწავლის საფასურის ბრძანებები, რომლებიც chargeDate-ზე მოქმედებს (AppMimosiGe#14)
     Task<List<TuitionOrderData>> GetTuitionOrders(DateTime chargeDate, CancellationToken cancellationToken = default);
 
+    //დაუბეგრავი მინიმუმისა და მისი გაუქმების ბრძანებები, რომლებიც transferDate-ზე უკვე ამოქმედებულია (AppMimosiGe#17)
+    Task<List<TaxFreeOrderData>> GetTaxFreeOrders(DateTime transferDate,
+        CancellationToken cancellationToken = default);
+
+    //ადამიანის ID → იმავე წლის წინა უწყისებში დაუბეგრავი თანხა. წელიც და რიგიც გადარიცხვის თარიღითაა, ერთ დღეს ID-ით
+    Task<Dictionary<int, decimal>> GetUsedTaxFreeAmounts(int shId, DateTime transferDate,
+        CancellationToken cancellationToken = default);
+
+    //იმავე წლის შემდეგი უწყისების ხელფასის თვეები, რომლებშიც ამ ადამიანებს სტრიქონი უკვე აქვთ
+    Task<List<DateTime>> GetLaterCountedMonths(int shId, DateTime transferDate,
+        IReadOnlyCollection<int> teacherHumanIds, CancellationToken cancellationToken = default);
+
     //ამ უწყისის გამოთვლით ხელფასიდან დაკავებული გადახდები და scIds კონტრაქტების chargeDate-ის „ხელფასიდან“ გადახდები,
     //რომლებიც არც ერთ უწყისს ეკუთვნის (ხელით შეყვანილი); კონტრაქტით, EF-ის თვალყურის დევნებით
     Task<List<Payment>> GetSalaryPaymentsForChange(int shId, DateTime chargeDate, IReadOnlyCollection<int> scIds,

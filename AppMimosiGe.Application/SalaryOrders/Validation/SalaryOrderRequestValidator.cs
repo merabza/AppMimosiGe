@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using AppMimosiGeShared.Contracts.Errors;
 using AppMimosiGeShared.Contracts.V1.Requests;
@@ -7,17 +8,17 @@ using MimosiGeCore.Domain.Models;
 namespace AppMimosiGe.Application.SalaryOrders.Validation;
 
 /// <summary>
-///     ხელფასის ბრძანების ფორმა: სახე 1, 2 ან 3, თარიღი შევსებულია; დანიშვნას თანამშრომელი, ხელფასის სახე, დადებითი
+///     ხელფასის ბრძანების ფორმა: სახე 1-დან 5-მდე, თარიღი შევსებულია; დანიშვნას თანამშრომელი, ხელფასის სახე, დადებითი
 ///     დარიცხული და ერთი სამუშაო კვირის დღე მაინც სჭირდება, მოხსნას დანიშვნის ბრძანება, სწავლის საფასურის დაკავებას (AppMimosiGe#14)
-///     თანამშრომელი, მოსწავლის კონტრაქტი და პროცენტი 0-დან 100-მდე. ბაზით შესამოწმებელ წესებს SalaryOrderWriter ამოწმებს
+///     თანამშრომელი, მოსწავლის კონტრაქტი და პროცენტი 0-დან 100-მდე, დაუბეგრავ მინიმუმს (AppMimosiGe#17) თანამშრომელი და დადებითი
+///     თანხა, მის გაუქმებას თანამშრომელი. ბაზით შესამოწმებელ წესებს SalaryOrderWriter ამოწმებს
 /// </summary>
 public sealed class SalaryOrderRequestValidator : AbstractValidator<SalaryOrderRequest>
 {
     public SalaryOrderRequestValidator()
     {
         RuleFor(x => x.OrderType)
-            .Must(type => type is (int)ESalaryOrderType.Assignment or (int)ESalaryOrderType.Removal
-                or (int)ESalaryOrderType.TuitionDeduction)
+            .Must(type => Enum.IsDefined((ESalaryOrderType)type))
             .WithErrorCode(SalaryOrderErrors.OrderTypeIsInvalid.Code)
             .WithMessage(SalaryOrderErrors.OrderTypeIsInvalid.Description);
 
@@ -62,5 +63,17 @@ public sealed class SalaryOrderRequestValidator : AbstractValidator<SalaryOrderR
                 .WithErrorCode(SalaryOrderErrors.FundingPercentIsInvalid.Code)
                 .WithMessage(SalaryOrderErrors.FundingPercentIsInvalid.Description);
         });
+
+        When(
+            x => x.OrderType is (int)ESalaryOrderType.TaxFreeMinimum
+                or (int)ESalaryOrderType.TaxFreeMinimumCancellation,
+            () => RuleFor(x => x.TeacherContractId).NotNull().WithErrorCode(SalaryOrderErrors.EmployeeIsRequired.Code)
+                .WithMessage(SalaryOrderErrors.EmployeeIsRequired.Description));
+
+        When(x => x.OrderType == (int)ESalaryOrderType.TaxFreeMinimum,
+            () => RuleFor(x => x.TaxFreeAmount)
+                .Must(amount => amount is > 0m && decimal.Round(amount.Value, 2) == amount.Value)
+                .WithErrorCode(SalaryOrderErrors.TaxFreeAmountIsInvalid.Code)
+                .WithMessage(SalaryOrderErrors.TaxFreeAmountIsInvalid.Description));
     }
 }

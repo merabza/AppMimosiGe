@@ -548,7 +548,10 @@ public sealed class SalaryHandlersTests
         };
         _repository.Setup(r => r.GetHeaderWithDataForChange(2, It.IsAny<CancellationToken>())).ReturnsAsync(header);
         _repository.Setup(r => r.GetContracts(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new SalaryContractData(1, true, false, false)]);
+            .ReturnsAsync([new SalaryContractData(1, true, false, false, 1)]);
+        _repository.Setup(r => r.GetTaxFreeOrders(It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetUsedTaxFreeAmounts(It.IsAny<int>(), It.IsAny<DateTime>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<int, decimal>());
         _repository.Setup(r => r.GetLessonRows(Day(2026, 9, 1), Day(2026, 11, 1), It.IsAny<CancellationToken>()))
             .ReturnsAsync([new SalaryLessonStudentRow(1, 100, 1, null, 11, Day(2026, 9, 10, 10), 1, 2f)]);
         _repository.Setup(r => r.GetOperationMonths(It.IsAny<CancellationToken>()))
@@ -612,7 +615,7 @@ public sealed class SalaryHandlersTests
         // Arrange: contract 1 teaches one group, contract 2 two groups
         WithCountData();
         _repository.Setup(r => r.GetContracts(It.IsAny<CancellationToken>())).ReturnsAsync([
-            new SalaryContractData(1, true, false, false), new SalaryContractData(2, true, false, false)
+            new SalaryContractData(1, true, false, false, 1), new SalaryContractData(2, true, false, false, 2)
         ]);
         _repository.Setup(r => r.GetLessonRows(Day(2026, 9, 1), Day(2026, 11, 1), It.IsAny<CancellationToken>()))
             .ReturnsAsync([

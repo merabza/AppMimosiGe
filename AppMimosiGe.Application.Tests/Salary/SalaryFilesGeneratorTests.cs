@@ -20,16 +20,25 @@ public sealed class SalaryFilesGeneratorTests
 
     private static DeclarationFileRow Declaration(int saId, string personalId = "1001012345",
         string? legalAddress = "თბილისი, ვაკე", int? rsQuoteTypeId = 1, decimal gross = 4772.5m,
-        string? legalName = null)
+        string? legalName = null, decimal taxFree = 0m)
     {
         return new DeclarationFileRow(saId, personalId, legalName, "ანა", "ბერიძე", legalAddress, "268", rsQuoteTypeId,
-            gross, new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Unspecified));
+            gross, new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Unspecified), taxFree);
     }
 
     private static string Text(byte[] content)
     {
         Assert.Equal(Bom, content[..3]);
         return Encoding.UTF8.GetString(content, 3, content.Length - 3);
+    }
+
+    //„სხვა შეღავათები“: დაუბეგრავი მინიმუმის ფარგლებში დაუბეგრავი თანხა (AppMimosiGe#17)
+    [Fact]
+    public void DeclarationFile_WritesTheTaxFreeAmountAsOtherBenefits()
+    {
+        string text = Text(SalaryFilesGenerator.DeclarationFile([Declaration(1, taxFree: 1100.5m)]));
+
+        Assert.EndsWith(",4,1,4772.5,1100.5,05.10.2026,20,0,0", text, StringComparison.Ordinal);
     }
 
     // --- გადარიცხვის ფაილი ---

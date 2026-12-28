@@ -25,7 +25,8 @@ public sealed class CountSalaryCommandHandler(
     //Access-ის CountSalary: უწყისის სტრიქონები (დეტალებით) და ტიპი 1-ის მდგენელები იშლება, ხელით შეტანილი
     //მდგენელები რჩება, შემდეგ ყველაფერი თავიდან ითვლება. ბრძანებით დანიშნული ხელფასის მდგენელები და ბრძანებების
     //კავშირებიც თავიდან იწერება (D227, D230), ისევე როგორც ხელფასიდან დაკავებული სწავლის საფასურის გამოქვითვები,
-    //დანამატები და მოსწავლეების გადახდები (AppMimosiGe#14). ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში). დადასტურებას
+    //დანამატები და მოსწავლეების გადახდები (AppMimosiGe#14). დაუბეგრავი მინიმუმის ნაშთი იმავე წლის წინა უწყისებიდან
+    //ითვლება (AppMimosiGe#17). ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში). დადასტურებას
     //("Clear old data?") UI ითხოვს
     public async Task<Result<SalaryCountResponse>> Handle(CountSalaryCommand command,
         CancellationToken cancellationToken)
@@ -66,6 +67,11 @@ public sealed class CountSalaryCommandHandler(
             }
         }
 
+        Dictionary<int, TaxFreeOrderData> taxFreeOrders =
+            TaxFreeMinimum.OrdersInForce(await repository.GetTaxFreeOrders(header.ShTransferDate, cancellationToken));
+        Dictionary<int, decimal> taxFreeRemaining = TaxFreeMinimum.Remaining(taxFreeOrders,
+            await repository.GetUsedTaxFreeAmounts(header.ShId, header.ShTransferDate, cancellationToken));
+
         //ჩვეულებრივ კონტრაქტს უწყისის თვის გაკვეთილები ეკუთვნის, NextMonth-ისას შემდეგი თვისა
         DateTime from = header.ShSalaryMonth;
         var input = new SalaryCalculationInput(from, contracts,
@@ -76,7 +82,7 @@ public sealed class CountSalaryCommandHandler(
                 .. manualParts,
                 .. orderParts.Parts.Select(x =>
                     new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.Amount))
-            ]);
+            ], taxFreeRemaining);
         SalaryCalculationResult result = SalaryCalculator.Calculate(input);
 
         List<Payment> payments = await repository.GetSalaryPaymentsForChange(header.ShId, header.ShChargeDate,
@@ -88,7 +94,7 @@ public sealed class CountSalaryCommandHandler(
                 .. input.ManualParts,
                 .. result.LessonParts.Select(x =>
                     new SalaryPartData(x.TeacherContractId, SalaryCalculator.LessonSalaryPartTypeId, x.Amount))
-            ], input.PartTypeCountPlaces);
+            ], input.PartTypeCountPlaces, taxFreeRemaining);
         if (await TuitionPayments.Write(repository, header, deductions, payments, cancellationToken) is
             { } paymentsError)
         {
@@ -109,6 +115,8 @@ public sealed class CountSalaryCommandHandler(
             });
         }
 
+        Dictionary<int, int> humans = contracts.Where(x => !x.IndEnt).ToDictionary(x => x.Id, x => x.TeacherHumanId);
+        List<DateTime> monthsToRecount = await MonthsToRecount(header, result.Lines, humans, cancellationToken);
         RemoveCalculatedData(header);
 
         foreach (CalculatedSalaryPart part in result.LessonParts)
@@ -137,7 +145,8 @@ public sealed class CountSalaryCommandHandler(
             header.SalaryParts.Add(part);
         }
 
-        foreach (int orderId in orderParts.UsedOrderIds.Concat(deductions.Select(x => x.Order.OrderId)))
+        foreach (int orderId in orderParts.UsedOrderIds.Concat(deductions.Select(x => x.Order.OrderId))
+                     .Concat(UsedTaxFreeOrderIds(result.Lines, humans, taxFreeOrders)))
         {
             header.SalaryHeaderOrders.Add(new SalaryHeaderOrder { SalaryOrderId = orderId });
         }
@@ -150,7 +159,34 @@ public sealed class CountSalaryCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new SalaryCountResponse(result.LessonParts.Count, result.Lines.Count,
             result.Lines.Sum(x => x.Details.Count), orderParts.Parts.Count, deductions.Count,
-            await ManualDeductionEmployees(tuitionOrders, manualParts, cancellationToken));
+            await ManualDeductionEmployees(tuitionOrders, manualParts, cancellationToken), monthsToRecount);
+    }
+
+    //ბრძანება (გაუქმებაც), რომელიც უწყისის რომელიმე სტრიქონის ადამიანზე მოქმედებს. humans: კონტრაქტი → ადამიანი, ინდ.
+    //მეწარმეების გარეშე
+    private static IEnumerable<int> UsedTaxFreeOrderIds(IReadOnlyList<CalculatedSalaryLine> lines,
+        Dictionary<int, int> humans, Dictionary<int, TaxFreeOrderData> orders)
+    {
+        return lines.Where(x => humans.ContainsKey(x.TeacherContractId)).Select(x => humans[x.TeacherContractId])
+            .Distinct().Where(orders.ContainsKey).Select(x => orders[x].OrderId);
+    }
+
+    //თუ ამ უწყისში დაუბეგრავი თანხა შეიცვალა, იმავე წლის შემდეგი უწყისები ძველი ნაშთით დათვლილი რჩება (AppMimosiGe#17):
+    //თავიდან არ ითვლება, მომხმარებელი ფრთხილდება
+    private async Task<List<DateTime>> MonthsToRecount(SalaryHeader header, IReadOnlyList<CalculatedSalaryLine> lines,
+        Dictionary<int, int> humans, CancellationToken cancellationToken)
+    {
+        List<int> changedHumans =
+        [
+            .. header.SalaryLines.Select(x => (x.TeacherContractId, Amount: -x.SaTaxFreeAmount))
+                .Concat(lines.Select(x => (x.TeacherContractId, Amount: x.TaxFreeAmount)))
+                .Where(x => humans.ContainsKey(x.TeacherContractId)).GroupBy(x => humans[x.TeacherContractId])
+                .Where(g => g.Sum(x => x.Amount) != 0m).Select(g => g.Key)
+        ];
+        return changedHumans.Count == 0
+            ? []
+            : await repository.GetLaterCountedMonths(header.ShId, header.ShTransferDate, changedHumans,
+                cancellationToken);
     }
 
     //გამოქვითვა დადებითი თანხით იწერება; 0-ის ტოლი დანამატი არ იწერება
@@ -251,6 +287,7 @@ public sealed class CountSalaryCommandHandler(
             SaMonthDate = line.MonthDate,
             RsQuoteTypeId = line.RsQuoteTypeId,
             SaIndividualIncomeTax = line.IndividualIncomeTax,
+            SaTaxFreeAmount = line.TaxFreeAmount,
             SalaryLinesDetails = new List<SalaryLineDetail>(line.Details.Select(x => new SalaryLineDetail
             {
                 GroupId = x.GroupId,

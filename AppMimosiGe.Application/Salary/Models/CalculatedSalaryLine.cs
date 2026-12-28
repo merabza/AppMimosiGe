@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace AppMimosiGe.Application.Salary.Models;
 
 /// <summary>
-///     უწყისის სტრიქონი
+///     უწყისის სტრიქონი. TaxFreeAmount: დაუბეგრავი მინიმუმის ფარგლებში დაუბეგრავი თანხა (AppMimosiGe#17)
 /// </summary>
 public sealed record CalculatedSalaryLine(
     int TeacherContractId,
@@ -19,4 +19,5 @@ public sealed record CalculatedSalaryLine(
     DateTime MonthDate,
     int RsQuoteTypeId,
     decimal IndividualIncomeTax,
+    decimal TaxFreeAmount,
     IReadOnlyList<CalculatedSalaryLineDetail> Details);

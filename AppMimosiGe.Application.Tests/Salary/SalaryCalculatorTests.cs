@@ -56,23 +56,86 @@ public sealed class SalaryCalculatorTests
         return new SalaryLessonStudentRow(lessonId, groupId, teacher, substitute, scheme, lessonDt, status, hours);
     }
 
-    private static SalaryContractData Contract(int id, bool pension = true, bool indEnt = false, bool nextMonth = false)
+    private static SalaryContractData Contract(int id, bool pension = true, bool indEnt = false, bool nextMonth = false,
+        int human = 0)
     {
-        return new SalaryContractData(id, pension, indEnt, nextMonth);
+        return new SalaryContractData(id, pension, indEnt, nextMonth, human == 0 ? id : human);
     }
 
     private static SalaryCalculationResult Calculate(IReadOnlyList<SalaryContractData> contracts,
         IReadOnlyList<SalaryLessonStudentRow> rows, IReadOnlyList<SalaryPartData>? parts = null,
-        IReadOnlySet<DateTime>? months = null)
+        IReadOnlySet<DateTime>? months = null, Dictionary<int, decimal>? taxFree = null)
     {
         return SalaryCalculator.Calculate(new SalaryCalculationInput(September, contracts, rows, months ?? AllMonths,
-            Rates, CountPlaces, parts ?? []));
+            Rates, CountPlaces, parts ?? [], taxFree ?? []));
     }
 
     private static decimal LessonAmount(SalaryCalculationResult result, int teacher)
     {
         return Assert.Single(result.LessonParts, x => x.TeacherContractId == teacher).Amount;
     }
+
+    // --- დაუბეგრავი მინიმუმი (AppMimosiGe#17) ---
+
+    //N = 2000: საპენსიოთი დარიცხული 2500, დასაბეგრი 2450; მის გარეშე დასაბეგრი 2500
+    [Theory]
+    [InlineData(true, "6000", "2450", "0", "2450")]
+    [InlineData(true, "2450", "2450", "0", "2450")]
+    [InlineData(true, "1100", "1100", "270", "2180")]
+    [InlineData(true, "0.03", "0.03", "489.99", "1960.01")]
+    [InlineData(true, "0", "0", "490", "1960")]
+    [InlineData(false, "6000", "2500", "0", "2500")]
+    [InlineData(false, "1000", "1000", "300", "2200")]
+    public void Calculate_TaxesOnlyWhatExceedsTheTaxFreeRemainder(bool pension, string remaining, string taxFree,
+        string incomeTax, string net)
+    {
+        // Act
+        SalaryCalculationResult result = Calculate([Contract(1, pension)], [], [new SalaryPartData(1, 3, 2000m)],
+            taxFree: new Dictionary<int, decimal> { [1] = Number(remaining) });
+
+        // Assert
+        CalculatedSalaryLine line = Assert.Single(result.Lines);
+        Assert.Equal((2500m, Number(taxFree), Number(incomeTax), Number(net)),
+            (line.AmountGross, line.TaxFreeAmount, line.IncomeTax, line.AmountNet));
+    }
+
+    [Fact]
+    public void Calculate_ContractsOfOnePersonShareTheTaxFreeRemainder()
+    {
+        // Act
+        SalaryCalculationResult result = Calculate([Contract(2, human: 9), Contract(1, human: 9), Contract(3)], [],
+            [new SalaryPartData(1, 3, 2000m), new SalaryPartData(2, 3, 2000m), new SalaryPartData(3, 3, 2000m)],
+            taxFree: new Dictionary<int, decimal> { [9] = 3000m });
+
+        // Assert
+        Assert.Equal([(1, 2450m), (2, 550m), (3, 0m)],
+            result.Lines.Select(x => (x.TeacherContractId, x.TaxFreeAmount)));
+    }
+
+    [Fact]
+    public void Calculate_IndividualEntrepreneurDoesNotSpendTheTaxFreeRemainder()
+    {
+        // Act
+        SalaryCalculationResult result = Calculate([Contract(1, false, true, human: 9), Contract(2, human: 9)], [],
+            [new SalaryPartData(1, 3, 1000m), new SalaryPartData(2, 3, 2000m)],
+            taxFree: new Dictionary<int, decimal> { [9] = 3000m });
+
+        // Assert
+        Assert.Equal([(0m, 990m), (2450m, 2450m)], result.Lines.Select(x => (x.TaxFreeAmount, x.AmountNet)));
+    }
+
+    //უარყოფითი დანამატი: დასაბეგრი თანხა არ არის, ამიტომ ნაშთი არ იხარჯება
+    [Fact]
+    public void Calculate_NegativeSalaryHasNoTaxFreeAmount()
+    {
+        SalaryCalculationResult result = Calculate([Contract(1)], [], [new SalaryPartData(1, 3, -10m)],
+            taxFree: new Dictionary<int, decimal> { [1] = 3000m });
+
+        Assert.Equal(0m, Assert.Single(result.Lines).TaxFreeAmount);
+    }
+
+    private static decimal Number(string text) =>
+        decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 
     // --- ჩატარებული გაკვეთილების ხელფასი (ტიპი 1) ---
 

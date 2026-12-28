@@ -3,7 +3,8 @@ using System;
 namespace AppMimosiGe.Application.Salary.Models;
 
 /// <summary>
-///     დეკლარაციის ფაილის სტრიქონის მონაცემები (უწყისის ერთი სტრიქონი). RsQuoteTypeId კონტრაქტის განაცემის სახეა
+///     დეკლარაციის ფაილის სტრიქონის მონაცემები (უწყისის ერთი სტრიქონი). RsQuoteTypeId კონტრაქტის განაცემის სახეა;
+///     TaxFreeAmount „სხვა შეღავათებია“: დაუბეგრავი მინიმუმის ფარგლებში დაუბეგრავი თანხა (AppMimosiGe#17)
 /// </summary>
 public sealed record DeclarationFileRow(
     int SaId,
@@ -15,4 +16,5 @@ public sealed record DeclarationFileRow(
     string CountryCode,
     int? RsQuoteTypeId,
     decimal AmountGross,
-    DateTime TransferDate);
+    DateTime TransferDate,
+    decimal TaxFreeAmount);

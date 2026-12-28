@@ -7,42 +7,60 @@ namespace AppMimosiGe.Application.Salary.Models;
 /// <summary>
 ///     ხელფასიდან დასაკავებელი სწავლის საფასური (AppMimosiGe#14), EF-ის გარეშე. გამოქვითვა მოსწავლის დავალიანებაა,
 ///     დანამატი გამოქვითვის დაფინანსების პროცენტი. თუ თანამშრომელს ხელზე 1 ლარზე ნაკლები რჩება, მისი ყველა მოსწავლის
-///     გამოქვითვა პროპორციულად მცირდება იმ უდიდეს ჯამამდე, რომელზეც 1 ლარი მაინც რჩება; დანამატი შემცირებულისაა
+///     გამოქვითვა პროპორციულად მცირდება იმ უდიდეს ჯამამდე, რომელზეც 1 ლარი მაინც რჩება; დანამატი შემცირებულისაა.
+///     ხელზე დარჩენილი თანხა დაუბეგრავი მინიმუმის ნაშთსაც ითვალისწინებს (AppMimosiGe#17)
 /// </summary>
 public static class TuitionDeductionCalculator
 {
     public const decimal MinimalNetAmount = 1m;
     private const decimal Tetri = 0.01m;
 
-    //დანამატების ჯამის ერთ საფეხურზე დამრგვალების უდიდესი ნახტომი (SalaryCalculator.RoundAdditions)
-    private const decimal MaximalRoundingJump = 2m;
+    //დანამატების ჯამის ერთ საფეხურზე (2 ლარი, SalaryCalculator.RoundAdditions) დამრგვალებისას ხელზე ასაღების
+    //უდიდესი ნახტომი: დაუბეგრავი თანხისას 2 × 1.225
+    private const decimal MaximalRoundingJump = 2.45m;
 
-    //debts: მოსწავლის ID → დავალიანება; parts: უწყისის ყველა სხვა მდგენელი, ჩატარებული გაკვეთილების ხელფასითაც
+    //debts: მოსწავლის ID → დავალიანება; parts: უწყისის ყველა სხვა მდგენელი, ჩატარებული გაკვეთილების ხელფასითაც;
+    //taxFreeRemaining: დაუბეგრავი მინიმუმის ნაშთი ადამიანის ID-ით. კონტრაქტები უწყისის სტრიქონების რიგითაა, რომ ერთი
+    //ადამიანის კონტრაქტებმა საერთო ნაშთი ისევე დახარჯონ, როგორც SalaryCalculator-ში
     public static List<TuitionDeduction> Calculate(IEnumerable<TuitionOrderData> orders,
         IReadOnlyDictionary<int, decimal> debts, IReadOnlyDictionary<int, SalaryContractData> contracts,
-        IReadOnlyCollection<SalaryPartData> parts, IReadOnlyDictionary<int, int?> countPlaces)
+        IReadOnlyCollection<SalaryPartData> parts, IReadOnlyDictionary<int, int?> countPlaces,
+        IReadOnlyDictionary<int, decimal> taxFreeRemaining)
     {
         List<TuitionDeduction> result = [];
-        foreach (IGrouping<int, TuitionOrderData> employeeOrders in orders
-                     .Where(x => debts.GetValueOrDefault(x.StudentHumanId) > 0m).GroupBy(x => x.TeacherContractId)
-                     .OrderBy(g => g.Key))
+        var taxFreeBalance = new TaxFreeBalance(taxFreeRemaining);
+        ILookup<int, TuitionOrderData> employeeOrders = orders
+            .Where(x => debts.GetValueOrDefault(x.StudentHumanId) > 0m).OrderBy(x => x.OrderId)
+            .ToLookup(x => x.TeacherContractId);
+        foreach (SalaryContractData contract in contracts.Values.OrderBy(x => x.Id))
         {
-            List<SalaryPartData> employeeParts = [.. parts.Where(x => x.TeacherContractId == employeeOrders.Key)];
-            result.AddRange(CalculateEmployee([.. employeeOrders.OrderBy(x => x.OrderId)], debts,
-                contracts[employeeOrders.Key],
-                SalaryCalculator.SumByCountPlace(employeeParts, countPlaces, SalaryCalculator.AdditionCountPlaceId),
-                SalaryCalculator.SumByCountPlace(employeeParts, countPlaces,
-                    SalaryCalculator.DeductionCountPlaceId)));
+            decimal available = taxFreeBalance.Available(contract);
+            if (!employeeOrders.Contains(contract.Id) && available == 0m)
+            {
+                continue;
+            }
+
+            List<SalaryPartData> employeeParts = [.. parts.Where(x => x.TeacherContractId == contract.Id)];
+            decimal additions = SalaryCalculator.SumByCountPlace(employeeParts, countPlaces,
+                SalaryCalculator.AdditionCountPlaceId);
+            List<TuitionDeduction> tuition = CalculateEmployee([.. employeeOrders[contract.Id]], debts, contract,
+                additions,
+                SalaryCalculator.SumByCountPlace(employeeParts, countPlaces, SalaryCalculator.DeductionCountPlaceId),
+                available);
+            taxFreeBalance.Use(contract,
+                SalaryCalculator.RoundAdditions(contract, additions + tuition.Sum(x => x.Bonus)));
+            result.AddRange(tuition);
         }
 
         return result;
     }
 
     private static List<TuitionDeduction> CalculateEmployee(List<TuitionOrderData> orders,
-        IReadOnlyDictionary<int, decimal> debts, SalaryContractData contract, decimal additions, decimal deductions)
+        IReadOnlyDictionary<int, decimal> debts, SalaryContractData contract, decimal additions, decimal deductions,
+        decimal taxFreeAvailable)
     {
         //საფასურის გარეშეც 1 ლარზე ნაკლები რჩება: დასაკავებელი არაფერია
-        if (Net(contract, additions, deductions, []) < MinimalNetAmount)
+        if (Net(contract, additions, deductions, [], taxFreeAvailable) < MinimalNetAmount)
         {
             return [];
         }
@@ -58,7 +76,8 @@ public static class TuitionDeductionCalculator
                         new TuitionDeduction(orders[index], amount, Bonus(amount, orders[index].FundingPercent)))
                     .Where(x => x.Amount > 0m)
             ];
-            decimal shortage = MinimalNetAmount - Net(contract, additions, deductions, tuition);
+            decimal shortage = MinimalNetAmount -
+                               Net(contract, additions, deductions, tuition, taxFreeAvailable);
             if (shortage <= 0m)
             {
                 return tuition;
@@ -74,11 +93,11 @@ public static class TuitionDeductionCalculator
     }
 
     private static decimal Net(SalaryContractData contract, decimal additions, decimal deductions,
-        List<TuitionDeduction> tuition)
+        List<TuitionDeduction> tuition, decimal taxFreeAvailable)
     {
-        return SalaryCalculator.NetAmount(contract,
-            SalaryCalculator.RoundAdditions(contract, additions + tuition.Sum(x => x.Bonus)),
-            deductions + tuition.Sum(x => x.Amount));
+        decimal n = SalaryCalculator.RoundAdditions(contract, additions + tuition.Sum(x => x.Bonus));
+        return SalaryCalculator.NetAmount(contract, n, deductions + tuition.Sum(x => x.Amount),
+            SalaryCalculator.TaxFreeAmount(contract, n, taxFreeAvailable));
     }
 
     private static decimal Bonus(decimal amount, decimal fundingPercent)
