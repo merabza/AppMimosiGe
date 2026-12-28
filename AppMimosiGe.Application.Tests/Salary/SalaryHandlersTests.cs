@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AppMimosiGe.Application.Balances;
+using AppMimosiGe.Application.LessonGenerator.GenerateGroupsLessons;
 using AppMimosiGe.Application.Salary;
 using AppMimosiGe.Application.Salary.CountSalary;
 using AppMimosiGe.Application.Salary.CreateSalaryHeader;
@@ -23,6 +25,7 @@ using AppMimosiGeShared.Contracts.V1.Requests;
 using AppMimosiGeShared.Contracts.V1.Responses;
 using MimosiGeCore.Domain.Models;
 using Moq;
+using SystemTools.Application.Abstractions.Messaging;
 using SystemTools.Domain.Abstractions;
 using SystemTools.SharedKernel;
 using Xunit;
@@ -37,6 +40,10 @@ public sealed class SalaryHandlersTests
 
     private readonly Mock<ISalaryRepository> _repository = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<IBalancesRepository> _balancesRepository = new();
+
+    private readonly Mock<ICommandHandler<GenerateGroupsLessonsCommand, LessonsGenerationResponse>> _lessonsGenerator =
+        new();
 
     public SalaryHandlersTests()
     {
@@ -506,6 +513,17 @@ public sealed class SalaryHandlersTests
 
     // --- გამოთვლა ---
 
+    private CountSalaryCommandHandler CountHandler() =>
+        new(_repository.Object, _balancesRepository.Object, _lessonsGenerator.Object, _unitOfWork.Object);
+
+    private static void AssertCounts((int, int, int, int, int) expected, SalaryCountResponse counts)
+    {
+        Assert.Equal(expected,
+            (counts.LessonPartsCount, counts.LinesCount, counts.DetailsCount, counts.OrderPartsCount,
+                counts.TuitionDeductionsCount));
+        Assert.Empty(counts.ManualDeductionEmployees);
+    }
+
     private SalaryHeader WithCountData()
     {
         var oldLine = new SalaryLine { SaId = 30, ShId = 2, TeacherContractId = 1 };
@@ -547,6 +565,9 @@ public sealed class SalaryHandlersTests
             .Callback<SalaryHeaderOrder>(l => header.SalaryHeaderOrders.Remove(l));
         _repository.Setup(r => r.GetSalaryAssignments(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetTuitionOrders(Day(2026, 10, 12), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetSalaryPaymentsForChange(2, Day(2026, 10, 12), It.IsAny<IReadOnlyCollection<int>>(),
+            It.IsAny<CancellationToken>())).ReturnsAsync([]);
         return header;
     }
 
@@ -565,11 +586,11 @@ public sealed class SalaryHandlersTests
 
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert: 2 სთ × 8 = 16 (ტიპი 1) + 3 = 19 → 20
-        Assert.Equal(new SalaryCountResponse(1, 1, 1, 0), result.Value);
+        AssertCounts((1, 1, 1, 0, 0), result.Value);
         _repository.Verify(r => r.RemoveLine(It.Is<SalaryLine>(l => l.SaId == 30)), Times.Once);
         _repository.Verify(r => r.RemovePart(It.Is<SalaryPart>(p => p.SpId == 20)), Times.Once);
         _repository.Verify(r => r.RemovePart(It.Is<SalaryPart>(p => p.SpId == 21)), Times.Never);
@@ -602,11 +623,11 @@ public sealed class SalaryHandlersTests
 
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert
-        Assert.Equal(new SalaryCountResponse(2, 2, 3, 0), result.Value);
+        AssertCounts((2, 2, 3, 0, 0), result.Value);
     }
 
     //D227, D230: ბრძანების ხელფასი (N = 0.8 × 1250) თავისი ტიპით და ბრძანებით იწერება, ძველი ბრძანების მდგენელი და
@@ -632,11 +653,11 @@ public sealed class SalaryHandlersTests
 
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert
-        Assert.Equal(new SalaryCountResponse(1, 1, 1, 1), result.Value);
+        AssertCounts((1, 1, 1, 1, 0), result.Value);
         _repository.Verify(r => r.RemovePart(oldOrderPart), Times.Once);
         Assert.Equal([(21, AdditionType, 3m, (int?)null), (0, 1, 16m, null), (0, OrderSalaryType, 1000m, 7)],
             header.SalaryParts.Select(p => (p.SpId, p.SalaryPartTypeId ?? 0, p.SpAmount, p.SalaryOrderId)));
@@ -666,7 +687,7 @@ public sealed class SalaryHandlersTests
 
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert
@@ -688,7 +709,7 @@ public sealed class SalaryHandlersTests
 
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert
@@ -701,7 +722,7 @@ public sealed class SalaryHandlersTests
     {
         // Act
         Result<SalaryCountResponse> result =
-            await new CountSalaryCommandHandler(_repository.Object, _unitOfWork.Object).Handle(
+            await CountHandler().Handle(
                 new CountSalaryCommand(2), CancellationToken.None);
 
         // Assert

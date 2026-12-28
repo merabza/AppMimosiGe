@@ -20,7 +20,7 @@ public sealed class DeleteStudentContractCommandHandler(IStudentContractsReposit
             return Result.Failure(StudentContractErrors.StudentContractNotFound);
         }
 
-        //ჯგუფი, გაკვეთილი, გადახდა ან CRM ზარი კონტრაქტს ბაზაში Restrict-ით ებმის. დეტალები კი Cascade-ით იშლება
+        //ჯგუფი, გაკვეთილი, გადახდა, CRM ზარი ან ხელფასის ბრძანება კონტრაქტს ბაზაში Restrict-ით ებმის. დეტალები კი Cascade-ით იშლება
         if (await repository.IsInUse(command.ScId, cancellationToken))
         {
             return Result.Failure(StudentContractErrors.StudentContractIsInUse);

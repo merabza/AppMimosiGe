@@ -55,6 +55,21 @@ public interface ISalaryRepository
     //და უქმე დღეები (D224)
     Task<List<SalaryAssignmentData>> GetSalaryAssignments(CancellationToken cancellationToken = default);
 
+    //სწავლის საფასურის ბრძანებები, რომლებიც chargeDate-ზე მოქმედებს (AppMimosiGe#14)
+    Task<List<TuitionOrderData>> GetTuitionOrders(DateTime chargeDate, CancellationToken cancellationToken = default);
+
+    //ამ უწყისის გამოთვლით ხელფასიდან დაკავებული გადახდები და scIds კონტრაქტების chargeDate-ის „ხელფასიდან“ გადახდები,
+    //რომლებიც არც ერთ უწყისს ეკუთვნის (ხელით შეყვანილი); კონტრაქტით, EF-ის თვალყურის დევნებით
+    Task<List<Payment>> GetSalaryPaymentsForChange(int shId, DateTime chargeDate, IReadOnlyCollection<int> scIds,
+        CancellationToken cancellationToken = default);
+
+    //scIds კონტრაქტების „ხელფასიდან“ გადახდები chargeDate-ის შემდეგ (უფრო გვიანდელი უწყისებისა)
+    Task<List<int>> GetLaterSalaryPaymentIds(DateTime chargeDate, IReadOnlyCollection<int> scIds,
+        CancellationToken cancellationToken = default);
+
+    Task<List<StudentContract>> GetStudentContractsForChange(IReadOnlyCollection<int> scIds,
+        CancellationToken cancellationToken = default);
+
     Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default);
 
     Task<List<TransferFileRow>> GetTransferFileRows(int shId, CancellationToken cancellationToken = default);
@@ -69,4 +84,6 @@ public interface ISalaryRepository
     void RemovePart(SalaryPart part);
     void RemoveLine(SalaryLine line);
     void RemoveHeaderOrder(SalaryHeaderOrder headerOrder);
+    void AddPayment(Payment payment);
+    void RemovePayment(Payment payment);
 }

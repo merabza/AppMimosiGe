@@ -396,6 +396,24 @@ public sealed class PaymentHandlersTests
         VerifySaved(Times.Never());
     }
 
+    // AppMimosiGe#14: a payment withheld from a salary is changed only by the salary count
+    [Fact]
+    public async Task UpdateAndDelete_PaymentFromASalary_IsRefused()
+    {
+        // Arrange
+        WithExistingPayment(false).SalaryHeaderId = 4;
+
+        // Act
+        Result updated = await Update(Request());
+        Result deleted = await Delete();
+
+        // Assert
+        AssertError(updated, PaymentErrors.PaymentIsFromSalary);
+        AssertError(deleted, PaymentErrors.PaymentIsFromSalary);
+        _repository.Verify(r => r.Remove(It.IsAny<Payment>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
     [Fact]
     public async Task Delete_MissingPayment_IsNotFound()
     {
@@ -491,7 +509,7 @@ public sealed class PaymentHandlersTests
     public async Task Get_ReturnsThePayment()
     {
         // Arrange
-        var payment = new PaymentResponse(5, 10, "Alpha Ann 6.001", 11, PayDate, 300m, null, 1, true);
+        var payment = new PaymentResponse(5, 10, "Alpha Ann 6.001", 11, PayDate, 300m, null, 1, true, false);
         _repository.Setup(r => r.GetOne(5, It.IsAny<CancellationToken>())).ReturnsAsync(payment);
 
         // Act

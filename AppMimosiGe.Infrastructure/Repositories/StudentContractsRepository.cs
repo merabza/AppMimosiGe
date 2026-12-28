@@ -93,7 +93,8 @@ public sealed class StudentContractsRepository(IMimosiGeDbContext context) : ISt
         return await context.GroupsByStudents.AnyAsync(x => x.StudentContractId == scId, cancellationToken) ||
                await context.LessonsByStudents.AnyAsync(x => x.StudentContractId == scId, cancellationToken) ||
                await context.Payments.AnyAsync(x => x.StudentContractId == scId, cancellationToken) ||
-               await context.CrmCalls.AnyAsync(x => x.StudentContractId == scId, cancellationToken);
+               await context.CrmCalls.AnyAsync(x => x.StudentContractId == scId, cancellationToken) ||
+               await context.SalaryOrders.AnyAsync(x => x.StudentContractId == scId, cancellationToken);
     }
 
     public Task<bool> HumanExists(int humId, CancellationToken cancellationToken = default)

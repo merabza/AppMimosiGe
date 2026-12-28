@@ -38,6 +38,12 @@ public sealed class SalaryDayOrderHandlersTests
     private readonly Mock<ISalaryDayOrdersRepository> _repository = new();
     private readonly Mock<ISalaryOrdersRepository> _salaryOrdersRepository = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+
+    //მოსწავლე, რომლის საფასურიც ხელფასიდან კავდება (AppMimosiGe#14)
+    private readonly StudentContract _studentContract = new()
+    {
+        ScId = 10, ContractNumber = "S10", DesiredMonthlyPaymentDay = 3
+    };
     private SalaryDayOrder? _addedOrder;
 
     public SalaryDayOrderHandlersTests()
@@ -52,6 +58,8 @@ public sealed class SalaryDayOrderHandlersTests
         _repository.Setup(r => r.GetPaidHeaders(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
         _repository.Setup(r => r.GetOfficialHolidays(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository.Setup(r => r.GetTuitionStudentContractsForChange(Day(2026, 12, 10), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([_studentContract]);
         _repository.Setup(r => r.AddOrder(It.IsAny<SalaryDayOrder>()))
             .Callback((SalaryDayOrder o) => _addedOrder = o);
     }
@@ -160,6 +168,68 @@ public sealed class SalaryDayOrderHandlersTests
         Assert.Equal((settings.OrganizationName, settings.SignerTitle, settings.SignerName, "accountant", Now.DateTime),
             (_addedOrder.OrganizationName, _addedOrder.SignerTitle, _addedOrder.SignerName,
                 _addedOrder.CreatedByUserName, _addedOrder.CreatedAt));
+    }
+
+    //AppMimosiGe#14: გადახდის რიცხვი ბოლო ბრძანებისაა
+    [Fact]
+    public async Task Create_LatestOrder_SetsThePaymentDayOfTheTuitionStudents()
+    {
+        await Create(Request());
+
+        Assert.Equal(10, _studentContract.DesiredMonthlyPaymentDay);
+    }
+
+    [Fact]
+    public async Task Create_OrderBeforeTheLatestOne_KeepsThePaymentDayOfTheLatestOne()
+    {
+        await Create(Request(Day(2026, 8, 1)));
+
+        Assert.Equal(5, _studentContract.DesiredMonthlyPaymentDay);
+    }
+
+    [Fact]
+    public async Task Update_SetsThePaymentDayOfTheTuitionStudents()
+    {
+        // Arrange
+        WithOrderForChange();
+
+        // Act
+        await Update(Request(Day(2026, 9, 1)));
+
+        // Assert
+        Assert.Equal(10, _studentContract.DesiredMonthlyPaymentDay);
+    }
+
+    [Fact]
+    public async Task Delete_ReturnsThePaymentDayOfThePreviousOrder()
+    {
+        // Arrange
+        WithOrderForChange();
+        _repository.Setup(r => r.GetOrders(It.IsAny<CancellationToken>())).ReturnsAsync([
+            new SalaryDayOrderData(7, new OrderNumber(26, 7), Now.Date, Day(2027, 1, 1), 5,
+                ESalaryMonthKind.Previous, [], []),
+            new SalaryDayOrderData(6, new OrderNumber(26, 6), Now.Date, Day(2026, 9, 1), 15,
+                ESalaryMonthKind.Previous, [], [])
+        ]);
+
+        // Act
+        await Delete();
+
+        // Assert
+        Assert.Equal(15, _studentContract.DesiredMonthlyPaymentDay);
+    }
+
+    [Fact]
+    public async Task Delete_LastOrder_KeepsThePaymentDay()
+    {
+        // Arrange
+        WithOrderForChange();
+
+        // Act
+        await Delete();
+
+        // Assert
+        Assert.Equal(3, _studentContract.DesiredMonthlyPaymentDay);
     }
 
     [Fact]

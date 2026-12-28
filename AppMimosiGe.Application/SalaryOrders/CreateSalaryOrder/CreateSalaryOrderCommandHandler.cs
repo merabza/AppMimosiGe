@@ -38,7 +38,7 @@ public sealed class CreateSalaryOrderCommandHandler(
             CreatedByUserName = currentUser.Name,
             CreatedAt = now
         };
-        if (await SalaryOrderWriter.Write(repository, order, request, cancellationToken) is { } error)
+        if (await SalaryOrderWriter.Write(repository, order, request, now.Date, cancellationToken) is { } error)
         {
             return error;
         }

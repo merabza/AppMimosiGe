@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +37,22 @@ public sealed class DeleteSalaryOrderCommandHandler(
             { } lockError)
         {
             return Result.Failure(lockError);
+        }
+
+        //სწავლის საფასურის ბრძანებასთან ერთად მისი (გაუცემელი უწყისების) გადახდებიც იშლება (AppMimosiGe#14)
+        if (order.OrderType == ESalaryOrderType.TuitionDeduction)
+        {
+            List<Payment> payments = await repository.GetTuitionPaymentsForChange(order.Id, cancellationToken);
+            if (payments.Exists(x => x.Checked))
+            {
+                return Result.Failure(SalaryOrderErrors.TuitionPaymentIsChecked);
+            }
+
+            foreach (Payment payment in payments)
+            {
+                payment.StudentContract.DirtyNextPayDate = true;
+                repository.RemovePayment(payment);
+            }
         }
 
         foreach (SalaryPart part in order.SalaryParts.ToList())

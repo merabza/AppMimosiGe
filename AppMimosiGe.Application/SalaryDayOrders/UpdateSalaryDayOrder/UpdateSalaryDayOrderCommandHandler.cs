@@ -43,6 +43,7 @@ public sealed class UpdateSalaryDayOrderCommandHandler(
             return Result.Failure(error);
         }
 
+        await TuitionPayDaySync.Run(repository, orders, order.Id, order, now.Date, cancellationToken);
         order.ChangedByUserName = currentUser.Name;
         order.ChangedAt = now;
         await unitOfWork.SaveChangesAsync(cancellationToken);

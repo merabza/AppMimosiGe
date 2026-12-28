@@ -64,7 +64,7 @@ public sealed class PaymentsRepository(IMimosiGeDbContext context) : IPaymentsRe
             p.StudentContractId,
             p.StudentContract.StudentHuman.LastName + " " + p.StudentContract.StudentHuman.FirstName + " " +
             p.StudentContract.ContractNumber, p.StudentContract.AcademicYearId, p.PayDate, p.Amount, p.Document,
-            p.BankAccountId, p.Checked)).SingleOrDefaultAsync(cancellationToken);
+            p.BankAccountId, p.Checked, p.SalaryHeaderId != null)).SingleOrDefaultAsync(cancellationToken);
     }
 
     public Task<Payment?> GetForChange(int paymentId, CancellationToken cancellationToken = default)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AppMimosiGe.Application.SalaryDayOrders.Models;
@@ -25,14 +26,17 @@ public sealed class DeleteSalaryDayOrderCommandHandler(
             return Result.Failure(SalaryDayOrderErrors.SalaryDayOrderNotFound);
         }
 
-        if (SalaryDayOrderLock.FindPaidHeader(order.Id, await repository.GetOrders(cancellationToken),
-                await repository.GetPaidHeaders(timeProvider.GetLocalNow().Date, cancellationToken)) is
+        DateTime today = timeProvider.GetLocalNow().Date;
+        List<SalaryDayOrderData> orders = await repository.GetOrders(cancellationToken);
+        if (SalaryDayOrderLock.FindPaidHeader(order.Id, orders,
+                await repository.GetPaidHeaders(today, cancellationToken)) is
             { } paidHeader)
         {
             return Result.Failure(
                 SalaryDayOrderErrors.SalaryDayOrderIsLocked(paidHeader.ChargeDate, paidHeader.TransferDate));
         }
 
+        await TuitionPayDaySync.Run(repository, orders, order.Id, null, today, cancellationToken);
         repository.RemoveOrder(order);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

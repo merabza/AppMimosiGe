@@ -18,7 +18,8 @@ public sealed class UpdateSalaryOrderCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider) : ICommandHandler<UpdateSalaryOrderCommand>
 {
-    //ბრძანების სახე არ იცვლება; მოხსნილი დანიშვნა (D223) და ჩაკეტილი ბრძანება (D230) აღარ იცვლება. ნომერი და
+    //ბრძანების სახე არ იცვლება; მოხსნილი დანიშვნა (D223) და ჩაკეტილი ბრძანება (D230) აღარ იცვლება, სწავლის საფასურის
+    //ჩაკეტილ ბრძანებას კი დასრულების თარიღი ეცვლება (AppMimosiGe#14). ნომერი და
     //გამოცემის თარიღი რჩება; ცვლილება უწყისებში შემდეგ გამოთვლაზე აისახება
     public async Task<Result> Handle(UpdateSalaryOrderCommand command, CancellationToken cancellationToken)
     {
@@ -41,12 +42,14 @@ public sealed class UpdateSalaryOrderCommandHandler(
         }
 
         DateTime now = timeProvider.GetLocalNow().DateTime;
-        if (await SalaryOrderLock.Check(repository, order.Id, now.Date, cancellationToken) is { } lockError)
+        if (await SalaryOrderLock.Check(repository, order.Id, now.Date, cancellationToken) is { } lockError &&
+            !(order.OrderType == ESalaryOrderType.TuitionDeduction &&
+              TuitionOrderWriter.ChangesOnlyEndDate(order, request)))
         {
             return Result.Failure(lockError);
         }
 
-        if (await SalaryOrderWriter.Write(repository, order, request, cancellationToken) is { } error)
+        if (await SalaryOrderWriter.Write(repository, order, request, now.Date, cancellationToken) is { } error)
         {
             return Result.Failure(error);
         }

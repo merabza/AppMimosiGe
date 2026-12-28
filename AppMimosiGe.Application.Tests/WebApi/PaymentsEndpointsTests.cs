@@ -38,7 +38,7 @@ namespace AppMimosiGe.Application.Tests.WebApi;
 public sealed class PaymentsEndpointsTests
 {
     private static readonly PaymentResponse Payment = new(5, 10, "Alpha Ann 6.001", 11,
-        new DateTime(2026, 9, 15, 0, 0, 0, DateTimeKind.Unspecified), 300m, null, 1, false);
+        new DateTime(2026, 9, 15, 0, 0, 0, DateTimeKind.Unspecified), 300m, null, 1, false, false);
 
     private static Mock<IQueryHandler<TQuery, TResponse>> QueryHandler<TQuery, TResponse>(Result<TResponse> result)
         where TQuery : IQuery<TResponse>

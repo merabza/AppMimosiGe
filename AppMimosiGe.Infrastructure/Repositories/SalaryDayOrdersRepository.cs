@@ -59,6 +59,15 @@ public sealed class SalaryDayOrdersRepository(IMimosiGeDbContext context) : ISal
             .SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
     }
 
+    public Task<List<StudentContract>> GetTuitionStudentContractsForChange(DateTime today,
+        CancellationToken cancellationToken = default)
+    {
+        return context.StudentContracts.Where(c => context.SalaryOrders.Any(o =>
+                o.OrderType == ESalaryOrderType.TuitionDeduction && o.StudentContractId == c.ScId &&
+                (o.EndDate == null || o.EndDate >= today) && c.AcademicYear.FinishDate > today))
+            .ToListAsync(cancellationToken);
+    }
+
     public void AddOrder(SalaryDayOrder order)
     {
         context.SalaryDayOrders.Add(order);

@@ -82,16 +82,33 @@ public static class SalaryCalculator
         return new SalaryCalculationResult(lessonParts, lines);
     }
 
+    //დანამატების ჯამი N: საპენსიოში ჩართული (ინდ. მეწარმის გარდა) 2 ლარამდე მრგვალდება, დანარჩენები 0.04-მდე
+    public static decimal RoundAdditions(SalaryContractData contract, decimal additions)
+    {
+        return contract.PensionScheme && !contract.IndEnt
+            ? RoundUpToTwo(additions)
+            : RoundUpToFourHundredths(additions);
+    }
+
+    //გასაცემი თანხა N-ითა და გამოქვითვების ჯამით
+    public static decimal NetAmount(SalaryContractData contract, decimal n, decimal deductions)
+    {
+        if (contract.IndEnt)
+        {
+            return Money(n * 0.99m - deductions);
+        }
+
+        return contract.PensionScheme ? Money(n * 0.98m - deductions) : n - deductions;
+    }
+
     private static CalculatedSalaryLine? CalculateLine(SalaryContractData contract, List<SalaryPartData> parts,
         IReadOnlyDictionary<int, int?> countPlaces, DateTime monthDate, List<GroupMonthAmount> groupAmounts)
     {
         List<SalaryPartData> contractParts = [.. parts.Where(x => x.TeacherContractId == contract.Id)];
         decimal additions = SumByCountPlace(contractParts, countPlaces, AdditionCountPlaceId);
         decimal g = SumByCountPlace(contractParts, countPlaces, DeductionCountPlaceId);
-        //საპენსიოში ჩართული (ინდ. მეწარმის გარდა) 2 ლარამდე მრგვალდება, დანარჩენები 0.04-მდე
-        decimal n = contract.PensionScheme && !contract.IndEnt
-            ? RoundUpToTwo(additions)
-            : RoundUpToFourHundredths(additions);
+        decimal n = RoundAdditions(contract, additions);
+        decimal net = NetAmount(contract, n, g);
 
         //Access-ის პირობაა |N| ≥ 0.01 ან |G| ≥ 0.01. N 2-ის ან 0.04-ის ჯერადია, ამიტომ |N| ≥ 0.01 იგივეა, რაც N ≠ 0
         if (n == 0m && Math.Abs(g) < 0.01m)
@@ -110,19 +127,19 @@ public static class SalaryCalculator
 
         if (contract.IndEnt)
         {
-            return new CalculatedSalaryLine(contract.Id, n, n, 0m, n, 0m, g, 0m, Money(n * 0.99m - g), monthDate,
+            return new CalculatedSalaryLine(contract.Id, n, n, 0m, n, 0m, g, 0m, net, monthDate,
                 IndividualEntrepreneurRsQuoteTypeId, Money(n * 0.01m), details);
         }
 
         if (contract.PensionScheme)
         {
             return new CalculatedSalaryLine(contract.Id, n, Money(n * 1.25m), Money(n * 0.025m), Money(n * 1.225m),
-                Money(n * 0.245m), g, Money(n * 0.05m), Money(n * 0.98m - g), monthDate, SalaryRsQuoteTypeId, 0m,
+                Money(n * 0.245m), g, Money(n * 0.05m), net, monthDate, SalaryRsQuoteTypeId, 0m,
                 details);
         }
 
         return new CalculatedSalaryLine(contract.Id, n, Money(n * 1.25m), 0m, Money(n * 1.25m), Money(n / 4m), g, 0m,
-            n - g, monthDate, SalaryRsQuoteTypeId, 0m, details);
+            net, monthDate, SalaryRsQuoteTypeId, 0m, details);
     }
 
     //Access-ში HourCost = თანხა / საათები; 0 საათზე Access-ის გამოთვლა შეცდომით წყდებოდა, აქ 0-ია
@@ -135,7 +152,7 @@ public static class SalaryCalculator
         return new CalculatedSalaryLineDetail(groupId, Money(amount), (float)hours, hourCost);
     }
 
-    private static decimal SumByCountPlace(List<SalaryPartData> parts, IReadOnlyDictionary<int, int?> countPlaces,
+    public static decimal SumByCountPlace(IEnumerable<SalaryPartData> parts, IReadOnlyDictionary<int, int?> countPlaces,
         int countPlaceId)
     {
         return parts.Where(x =>

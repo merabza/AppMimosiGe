@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using AppMimosiGe.Application.SalaryOrders.CreateSalaryOrder;
 using AppMimosiGe.Application.SalaryOrders.UpdateSalaryOrder;
@@ -52,7 +53,7 @@ public sealed class SalaryOrderValidatorsTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(3)]
+    [InlineData(4)]
     public void UnknownOrderType_IsAnError(int orderType)
     {
         string[] codes = ErrorCodes(new SalaryOrderRequest { OrderType = orderType, OrderDate = OrderDate });
@@ -125,6 +126,49 @@ public sealed class SalaryOrderValidatorsTests
         Assert.Equal([SalaryOrderErrors.WorkingWeekDaysAreInvalid.Code],
             ErrorCodes(Assignment(weekDayIds: weekDayIds)));
     }
+
+    //AppMimosiGe#14
+    [Theory]
+    [InlineData("0")]
+    [InlineData("33.33")]
+    [InlineData("100")]
+    public void TuitionDeduction_HasNoErrors(string percent)
+    {
+        Assert.Empty(ErrorCodes(Tuition(decimal.Parse(percent, CultureInfo.InvariantCulture))));
+    }
+
+    [Theory]
+    [InlineData("-0.01")]
+    [InlineData("100.01")]
+    [InlineData("50.005")]
+    [InlineData(null)]
+    public void TuitionDeductionWithAWrongPercent_IsAnError(string? percent)
+    {
+        decimal? value = percent is null ? null : decimal.Parse(percent, CultureInfo.InvariantCulture);
+
+        Assert.Equal([SalaryOrderErrors.FundingPercentIsInvalid.Code], ErrorCodes(Tuition(value)));
+    }
+
+    [Fact]
+    public void TuitionDeductionWithoutTheEmployeeAndTheStudent_IsAnError()
+    {
+        string[] codes = ErrorCodes(new SalaryOrderRequest
+        {
+            OrderType = (int)ESalaryOrderType.TuitionDeduction, OrderDate = OrderDate, FundingPercent = 50m
+        });
+
+        Assert.Equal([SalaryOrderErrors.EmployeeIsRequired.Code, SalaryOrderErrors.StudentIsRequired.Code], codes);
+    }
+
+    private static SalaryOrderRequest Tuition(decimal? percent) =>
+        new()
+        {
+            OrderType = (int)ESalaryOrderType.TuitionDeduction,
+            OrderDate = OrderDate,
+            TeacherContractId = 1,
+            StudentContractId = 10,
+            FundingPercent = percent
+        };
 
     [Fact]
     public void RemovalWithoutTheAssignment_IsAnError()

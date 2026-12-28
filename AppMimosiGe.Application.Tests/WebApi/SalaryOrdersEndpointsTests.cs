@@ -95,7 +95,7 @@ public sealed class SalaryOrdersEndpointsTests
     public async Task GetFormLookups_Success_ReturnsOk()
     {
         // Arrange
-        var lookups = new SalaryOrderFormLookupsResponse([], [], []);
+        var lookups = new SalaryOrderFormLookupsResponse([], [], [], []);
 
         // Act
         Results<Ok<SalaryOrderFormLookupsResponse>, ProblemHttpResult> result =

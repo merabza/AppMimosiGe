@@ -279,9 +279,9 @@ public sealed class PaymentsRepositoryTests : IDisposable
     [Fact]
     public async Task GetOne_ReturnsThePaymentWithItsContractYear()
     {
-        Assert.Equal(new PaymentResponse(3, 10, "Alpha Ann 6.001", 11, At(9, 15, 18), -20m, "transfer", 8, false),
+        Assert.Equal(new PaymentResponse(3, 10, "Alpha Ann 6.001", 11, At(9, 15, 18), -20m, "transfer", 8, false, false),
             await _repository.GetOne(3));
-        Assert.Equal(new PaymentResponse(4, 12, "Gamma Gia 6.001", 10, At(8, 31), 75m, "old", 1, true),
+        Assert.Equal(new PaymentResponse(4, 12, "Gamma Gia 6.001", 10, At(8, 31), 75m, "old", 1, true, false),
             await _repository.GetOne(4));
     }
 

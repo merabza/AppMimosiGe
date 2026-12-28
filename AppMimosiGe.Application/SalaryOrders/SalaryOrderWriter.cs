@@ -23,11 +23,15 @@ namespace AppMimosiGe.Application.SalaryOrders;
 public static class SalaryOrderWriter
 {
     public static async Task<Error?> Write(ISalaryOrdersRepository repository, SalaryOrder order,
-        SalaryOrderRequest request, CancellationToken cancellationToken)
+        SalaryOrderRequest request, DateTime today, CancellationToken cancellationToken)
     {
-        return order.OrderType == ESalaryOrderType.Assignment
-            ? await WriteAssignment(repository, order, request, cancellationToken)
-            : await WriteRemoval(repository, order, request, cancellationToken);
+        return order.OrderType switch
+        {
+            ESalaryOrderType.Assignment => await WriteAssignment(repository, order, request, cancellationToken),
+            ESalaryOrderType.TuitionDeduction => await TuitionOrderWriter.Write(repository, order, request, today,
+                cancellationToken),
+            _ => await WriteRemoval(repository, order, request, cancellationToken)
+        };
     }
 
     private static async Task<Error?> WriteAssignment(ISalaryOrdersRepository repository, SalaryOrder order,

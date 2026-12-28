@@ -29,6 +29,12 @@ public sealed class DeletePaymentCommandHandler(
             return Result.Failure(BankTransactionErrors.PaymentBelongsToBankTransaction);
         }
 
+        //ხელფასიდან დაკავებულ გადახდას უწყისის გამოთვლა მართავს (AppMimosiGe#14)
+        if (payment.SalaryHeaderId is not null)
+        {
+            return Result.Failure(PaymentErrors.PaymentIsFromSalary);
+        }
+
         //შემოწმებული გადახდის წაშლა მხოლოდ გადახდების შემოწმების უფლებით შეიძლება (D77)
         if (payment.Checked && !await claimRights.HasClaim(PaymentClaims.CheckPayments, cancellationToken))
         {

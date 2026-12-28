@@ -38,10 +38,27 @@ public interface ISalaryOrdersRepository
     Task<SalaryHeaderDates?> GetPaidHeaderOfOrder(int orderId, DateTime today,
         CancellationToken cancellationToken = default);
 
+    //სწავლის საფასურის ბრძანების ფორმისთვის: ყველა წლის მოსწავლეების კონტრაქტები სახელით (AppMimosiGe#14)
+    Task<List<SalaryOrderStudentResponse>> GetStudents(CancellationToken cancellationToken = default);
+
+    //სასწავლო წლით, EF-ის თვალყურის დევნებით (გადახდის რიცხვის ჩასაწერად)
+    Task<StudentContract?> GetStudentContractForChange(int scId, CancellationToken cancellationToken = default);
+
+    //მოსწავლის (Humans) სწავლის საფასურის ბრძანებები მისი ყველა კონტრაქტით
+    Task<List<StudentTuitionOrder>> GetTuitionOrdersOfStudent(int studentHumanId,
+        CancellationToken cancellationToken = default);
+
+    //ხელფასის დარიცხვის რიცხვი ბოლო (ყველაზე გვიანი თარიღიდან მოქმედი) ბრძანებით; null: ბრძანება არ არის
+    Task<int?> GetSalaryDay(CancellationToken cancellationToken = default);
+
+    //გადახდები, რომლებიც ამ ბრძანებით დათვლილმა უწყისებმა მოსწავლეს ხელფასიდან დაუკავა; კონტრაქტით, თვალყურის დევნებით
+    Task<List<Payment>> GetTuitionPaymentsForChange(int orderId, CancellationToken cancellationToken = default);
+
     //წლის შემდეგი ნომერი; მთვლელი ბრძანებასთან ერთად ინახება
     Task<OrderNumber> NextNumber(int numberYear, CancellationToken cancellationToken = default);
 
     void AddOrder(SalaryOrder order);
     void RemoveOrder(SalaryOrder order);
     void RemovePart(SalaryPart part);
+    void RemovePayment(Payment payment);
 }

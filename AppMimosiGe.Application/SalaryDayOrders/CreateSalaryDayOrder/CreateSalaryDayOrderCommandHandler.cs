@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AppMimosiGe.Application.GroupOrders;
 using AppMimosiGe.Application.GroupOrders.Models;
+using AppMimosiGe.Application.SalaryDayOrders.Models;
 using AppMimosiGe.Application.SalaryOrders;
 using AppMimosiGeShared.Contracts.Errors;
 using BackendCarcass.Application.Identity;
@@ -38,11 +40,13 @@ public sealed class CreateSalaryDayOrderCommandHandler(
         };
 
         //ვალიდატორი (ValidationDecorator) Request-ის null-ობას და ფორმის წესებს უკვე ამოწმებს
-        if (SalaryDayOrderWriter.Write(order, command.Request!, await repository.GetOrders(cancellationToken)) is
-            { } error)
+        List<SalaryDayOrderData> orders = await repository.GetOrders(cancellationToken);
+        if (SalaryDayOrderWriter.Write(order, command.Request!, orders) is { } error)
         {
             return error;
         }
+
+        await TuitionPayDaySync.Run(repository, orders, order.Id, order, now.Date, cancellationToken);
 
         OrderNumber number =
             await salaryOrdersRepository.NextNumber(OrderNumber.YearOf(now), cancellationToken);

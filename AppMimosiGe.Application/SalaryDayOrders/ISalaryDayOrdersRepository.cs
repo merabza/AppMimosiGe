@@ -29,6 +29,10 @@ public interface ISalaryDayOrdersRepository
     //შესაცვლელად ან წასაშლელად, EF-ის თვალყურის დევნებით, კვირის დღეებით
     Task<SalaryDayOrder?> GetOrderForChange(int orderId, CancellationToken cancellationToken = default);
 
+    //მოსწავლეების კონტრაქტები, რომელთა სწავლის საფასურის ბრძანება today-ზე ჯერ არ დასრულებულა, თვალყურის დევნებით
+    Task<List<StudentContract>> GetTuitionStudentContractsForChange(DateTime today,
+        CancellationToken cancellationToken = default);
+
     void AddOrder(SalaryDayOrder order);
     void RemoveOrder(SalaryDayOrder order);
 }

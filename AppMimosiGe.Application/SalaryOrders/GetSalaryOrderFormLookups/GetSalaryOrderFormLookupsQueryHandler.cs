@@ -14,6 +14,7 @@ public sealed class GetSalaryOrderFormLookupsQueryHandler(ISalaryOrdersRepositor
         CancellationToken cancellationToken)
     {
         return new SalaryOrderFormLookupsResponse(await repository.GetEmployees(cancellationToken),
-            await repository.GetSalaryTypes(cancellationToken), await repository.GetAssignments(cancellationToken));
+            await repository.GetSalaryTypes(cancellationToken), await repository.GetAssignments(cancellationToken),
+            await repository.GetStudents(cancellationToken));
     }
 }

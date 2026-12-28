@@ -231,6 +231,16 @@ public sealed class SalaryOrderHandlersTests
     }
 
     [Fact]
+    public async Task Create_AssignmentOnTheFirstDayOfTheContract_IsAllowed()
+    {
+        // Act
+        Result<int> result = await Create(AssignmentRequest(Day(2026, 9, 1)));
+
+        // Assert
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task Create_AssignmentAfterTheContractEnd_IsAnError()
     {
         // Arrange
@@ -614,6 +624,8 @@ public sealed class SalaryOrderHandlersTests
         List<SalaryOrderEmployeeResponse> employees = [];
         List<LookupItemResponse> types = [];
         List<SalaryOrderAssignmentLookupResponse> assignments = [];
+        List<SalaryOrderStudentResponse> students = [];
+        _repository.Setup(r => r.GetStudents(It.IsAny<CancellationToken>())).ReturnsAsync(students);
         _repository.Setup(r => r.GetEmployees(It.IsAny<CancellationToken>())).ReturnsAsync(employees);
         _repository.Setup(r => r.GetSalaryTypes(It.IsAny<CancellationToken>())).ReturnsAsync(types);
         _repository.Setup(r => r.GetAssignments(It.IsAny<CancellationToken>())).ReturnsAsync(assignments);
@@ -627,6 +639,7 @@ public sealed class SalaryOrderHandlersTests
         Assert.Same(employees, result.Value.Employees);
         Assert.Same(types, result.Value.SalaryTypes);
         Assert.Same(assignments, result.Value.Assignments);
+        Assert.Same(students, result.Value.Students);
     }
 
     [Fact]

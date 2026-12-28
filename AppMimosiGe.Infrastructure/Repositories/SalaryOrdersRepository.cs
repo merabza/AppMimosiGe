@@ -45,7 +45,13 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             RemovalNumberYear = o.RemovalOrder == null ? (int?)null : o.RemovalOrder.NumberYear,
             RemovalNumber = o.RemovalOrder == null ? (int?)null : o.RemovalOrder.Number,
             RemovalDate = o.RemovalOrder == null ? (DateTime?)null : o.RemovalOrder.OrderDate,
-            IsLocked = o.SalaryHeaderOrders.Any(l => l.SalaryHeader.ShTransferDate < today)
+            IsLocked = o.SalaryHeaderOrders.Any(l => l.SalaryHeader.ShTransferDate < today),
+            Tuition = o.StudentContract == null
+                ? null
+                : new SalaryOrderTuitionResponse(o.StudentContract.ScId,
+                    o.StudentContract.StudentHuman.LastName + " " + o.StudentContract.StudentHuman.FirstName,
+                    o.StudentContract.ContractNumber, o.StudentContract.AcademicYearId,
+                    o.StudentContract.AcademicYear.AcademicYearName, o.FundingPercent ?? 0m, o.EndDate)
         }).ToListAsync(cancellationToken);
 
         return
@@ -55,7 +61,8 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
                     r.OrderDate, r.TeacherContractId, r.EmployeeName, r.AssignmentTypeName ?? r.OwnTypeName,
                     r.GrossAmount,
                     r.NetAmount, r.AssignmentOrderId, Number(r.AssignmentNumberYear, r.AssignmentNumber),
-                    r.RemovalOrderId, Number(r.RemovalNumberYear, r.RemovalNumber), r.RemovalDate, r.IsLocked))
+                    r.RemovalOrderId, Number(r.RemovalNumberYear, r.RemovalNumber), r.RemovalDate, r.IsLocked,
+                    r.Tuition))
         ];
     }
 
@@ -79,7 +86,13 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             o.NetAmount,
             WorkingWeekDayIds = o.SalaryOrderWeekDays.OrderBy(d => d.WeekDayId).Select(d => d.WeekDayId).ToList(),
             RemovalOrderId = o.RemovalOrder == null ? (int?)null : o.RemovalOrder.Id,
-            IsLocked = o.SalaryHeaderOrders.Any(l => l.SalaryHeader.ShTransferDate < today)
+            IsLocked = o.SalaryHeaderOrders.Any(l => l.SalaryHeader.ShTransferDate < today),
+            Tuition = o.StudentContract == null
+                ? null
+                : new SalaryOrderTuitionResponse(o.StudentContract.ScId,
+                    o.StudentContract.StudentHuman.LastName + " " + o.StudentContract.StudentHuman.FirstName,
+                    o.StudentContract.ContractNumber, o.StudentContract.AcademicYearId,
+                    o.StudentContract.AcademicYear.AcademicYearName, o.FundingPercent ?? 0m, o.EndDate)
         }).SingleOrDefaultAsync(cancellationToken);
 
         return row is null
@@ -87,7 +100,7 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             : new SalaryOrderResponse(row.Id, (int)row.OrderType, Number(row.NumberYear, row.Number), row.IssueDate,
                 row.OrderDate, row.TeacherContractId, row.AssignmentOrderId, row.SalaryPartTypeId, row.GrossAmount,
                 row.Pension2, row.IncomeTax, row.NetAmount, row.WorkingWeekDayIds, row.RemovalOrderId,
-                row.IsLocked);
+                row.IsLocked, row.Tuition);
     }
 
     //მოხსნისას ხელფასის სახე და თანხები მოსახსნელი დანიშვნისაა
@@ -118,7 +131,13 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             Pension2 = o.AssignmentOrder == null ? o.Pension2 : o.AssignmentOrder.Pension2,
             IncomeTax = o.AssignmentOrder == null ? o.IncomeTax : o.AssignmentOrder.IncomeTax,
             NetAmount = o.AssignmentOrder == null ? o.NetAmount : o.AssignmentOrder.NetAmount,
-            WorkingWeekDayIds = o.SalaryOrderWeekDays.OrderBy(d => d.WeekDayId).Select(d => d.WeekDayId).ToList()
+            WorkingWeekDayIds = o.SalaryOrderWeekDays.OrderBy(d => d.WeekDayId).Select(d => d.WeekDayId).ToList(),
+            Tuition = o.StudentContract == null
+                ? null
+                : new SalaryOrderTuitionResponse(o.StudentContract.ScId,
+                    o.StudentContract.StudentHuman.FirstName + " " + o.StudentContract.StudentHuman.LastName,
+                    o.StudentContract.ContractNumber, o.StudentContract.AcademicYearId,
+                    o.StudentContract.AcademicYear.AcademicYearName, o.FundingPercent ?? 0m, o.EndDate)
         }).SingleOrDefaultAsync(cancellationToken);
 
         return row is null
@@ -128,7 +147,7 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
                 row.ContractNumber, row.AssignmentTypeName ?? row.OwnTypeName ?? string.Empty, row.GrossAmount ?? 0m,
                 row.Pension2 ?? 0m, row.IncomeTax ?? 0m, row.NetAmount ?? 0m,
                 row.WorkingWeekDayIds, Number(row.AssignmentNumberYear, row.AssignmentNumber), row.AssignmentIssueDate,
-                row.AssignmentOrderDate);
+                row.AssignmentOrderDate, row.Tuition);
     }
 
     //ყველა კონტრაქტი, როგორც უწყისის ფორმაზე; სახელი უნიკალური ნომრით მთავრდება
@@ -212,6 +231,66 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    //დალაგებულია სახელით; სახელი უნიკალური კონტრაქტის ნომრით მთავრდება
+    public Task<List<SalaryOrderStudentResponse>> GetStudents(CancellationToken cancellationToken = default)
+    {
+        return context.StudentContracts.AsNoTracking().Select(x => new
+        {
+            x.ScId,
+            Name = x.StudentHuman.LastName + " " + x.StudentHuman.FirstName + " / " + x.ContractNumber,
+            x.AcademicYearId,
+            x.AcademicYear.AcademicYearName
+        }).OrderBy(x => x.Name).ThenBy(x => x.ScId).Select(x =>
+                new SalaryOrderStudentResponse(x.ScId, x.Name, x.AcademicYearId, x.AcademicYearName))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<StudentContract?> GetStudentContractForChange(int scId, CancellationToken cancellationToken = default)
+    {
+        return context.StudentContracts.Include(x => x.AcademicYear)
+            .SingleOrDefaultAsync(x => x.ScId == scId, cancellationToken);
+    }
+
+    public async Task<List<StudentTuitionOrder>> GetTuitionOrdersOfStudent(int studentHumanId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await context.SalaryOrders.AsNoTracking().Where(o =>
+            o.OrderType == ESalaryOrderType.TuitionDeduction && o.StudentContract != null &&
+            o.StudentContract.StudentHumanId == studentHumanId).Select(o => new
+        {
+            o.Id,
+            o.NumberYear,
+            o.Number,
+            EmployeeName =
+                o.TeacherContract.TeacherHuman.LastName + " " + o.TeacherContract.TeacherHuman.FirstName + " / " +
+                o.TeacherContract.ContractNumber,
+            o.OrderDate,
+            o.EndDate,
+            o.StudentContract!.AcademicYear.FinishDate
+        }).ToListAsync(cancellationToken);
+
+        return
+        [
+            .. rows.OrderBy(r => r.OrderDate).Select(r => new StudentTuitionOrder(r.Id, Number(r.NumberYear, r.Number),
+                r.EmployeeName, r.OrderDate, r.EndDate ?? r.FinishDate.Date.AddDays(-1)))
+        ];
+    }
+
+    public Task<int?> GetSalaryDay(CancellationToken cancellationToken = default)
+    {
+        return context.SalaryDayOrders.AsNoTracking().OrderByDescending(o => o.OrderDate)
+            .Select(o => (int?)o.SalaryDay).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<List<Payment>> GetTuitionPaymentsForChange(int orderId,
+        CancellationToken cancellationToken = default)
+    {
+        return context.Payments.Include(p => p.StudentContract).Where(p => p.SalaryHeaderId != null &&
+                context.SalaryHeaderOrders.Any(l => l.SalaryOrderId == orderId && l.ShId == p.SalaryHeaderId &&
+                                                    l.SalaryOrder.StudentContractId == p.StudentContractId))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<OrderNumber> NextNumber(int numberYear, CancellationToken cancellationToken = default)
     {
         //Find ჯერ კონტექსტში უკვე არსებულ მთვლელს ეძებს: ერთ კონტექსტში მეორე ნომერი პირველს მოსდევს
@@ -242,6 +321,11 @@ public sealed class SalaryOrdersRepository(IMimosiGeDbContext context) : ISalary
     public void RemovePart(SalaryPart part)
     {
         context.SalaryParts.Remove(part);
+    }
+
+    public void RemovePayment(Payment payment)
+    {
+        context.Payments.Remove(payment);
     }
 
     private IQueryable<SalaryPartType> SalaryTypes()

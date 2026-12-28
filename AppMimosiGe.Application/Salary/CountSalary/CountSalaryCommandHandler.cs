@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AppMimosiGe.Application.Balances;
+using AppMimosiGe.Application.LessonGenerator.GenerateGroupsLessons;
 using AppMimosiGe.Application.Salary.Models;
 using AppMimosiGeShared.Contracts.Errors;
 using AppMimosiGeShared.Contracts.V1.Responses;
@@ -14,12 +16,16 @@ using SystemTools.SharedKernel;
 namespace AppMimosiGe.Application.Salary.CountSalary;
 
 // ReSharper disable once ClassNeverInstantiated.Global
-public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUnitOfWork unitOfWork)
-    : ICommandHandler<CountSalaryCommand, SalaryCountResponse>
+public sealed class CountSalaryCommandHandler(
+    ISalaryRepository repository,
+    IBalancesRepository balancesRepository,
+    ICommandHandler<GenerateGroupsLessonsCommand, LessonsGenerationResponse> lessonsGenerator,
+    IUnitOfWork unitOfWork) : ICommandHandler<CountSalaryCommand, SalaryCountResponse>
 {
     //Access-ის CountSalary: უწყისის სტრიქონები (დეტალებით) და ტიპი 1-ის მდგენელები იშლება, ხელით შეტანილი
     //მდგენელები რჩება, შემდეგ ყველაფერი თავიდან ითვლება. ბრძანებით დანიშნული ხელფასის მდგენელები და ბრძანებების
-    //კავშირებიც თავიდან იწერება (D227, D230). ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში). დადასტურებას
+    //კავშირებიც თავიდან იწერება (D227, D230), ისევე როგორც ხელფასიდან დაკავებული სწავლის საფასურის გამოქვითვები,
+    //დანამატები და მოსწავლეების გადახდები (AppMimosiGe#14). ყველაფერი ერთი SaveChanges-ით (ერთ ტრანზაქციაში). დადასტურებას
     //("Clear old data?") UI ითხოვს
     public async Task<Result<SalaryCountResponse>> Handle(CountSalaryCommand command,
         CancellationToken cancellationToken)
@@ -46,6 +52,20 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
             return duplicatesError;
         }
 
+        List<TuitionOrderData> tuitionOrders =
+            await repository.GetTuitionOrders(header.ShChargeDate, cancellationToken);
+        if (tuitionOrders.Count > 0)
+        {
+            //დავალიანება გაკვეთილებიდან ითვლება, ამიტომ ჯერ შეცვლილი ჯგუფების გაკვეთილები განახლდება (როგორც
+            //RecountBalances-ში); თითო ჯგუფი ცალკე ტრანზაქციაა
+            Result<LessonsGenerationResponse> lessons =
+                await lessonsGenerator.Handle(new GenerateGroupsLessonsCommand(true, false), cancellationToken);
+            if (lessons.IsFailure)
+            {
+                return Result.Failure<SalaryCountResponse>(lessons.Error);
+            }
+        }
+
         //ჩვეულებრივ კონტრაქტს უწყისის თვის გაკვეთილები ეკუთვნის, NextMonth-ისას შემდეგი თვისა
         DateTime from = header.ShSalaryMonth;
         var input = new SalaryCalculationInput(from, contracts,
@@ -58,6 +78,36 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
                     new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.Amount))
             ]);
         SalaryCalculationResult result = SalaryCalculator.Calculate(input);
+
+        List<Payment> payments = await repository.GetSalaryPaymentsForChange(header.ShId, header.ShChargeDate,
+            [.. tuitionOrders.Select(x => x.StudentContractId)], cancellationToken);
+        Dictionary<int, decimal> debts = await TuitionPayments.ReadDebts(repository, balancesRepository,
+            tuitionOrders, payments, header.ShChargeDate, cancellationToken);
+        List<TuitionDeduction> deductions = TuitionDeductionCalculator.Calculate(tuitionOrders, debts,
+            contracts.ToDictionary(x => x.Id), [
+                .. input.ManualParts,
+                .. result.LessonParts.Select(x =>
+                    new SalaryPartData(x.TeacherContractId, SalaryCalculator.LessonSalaryPartTypeId, x.Amount))
+            ], input.PartTypeCountPlaces);
+        if (await TuitionPayments.Write(repository, header, deductions, payments, cancellationToken) is
+            { } paymentsError)
+        {
+            return paymentsError;
+        }
+
+        List<SalaryPart> tuitionParts = [.. deductions.SelectMany(ToSalaryParts)];
+        if (tuitionParts.Count > 0)
+        {
+            result = SalaryCalculator.Calculate(input with
+            {
+                ManualParts =
+                [
+                    .. input.ManualParts,
+                    .. tuitionParts.Select(x =>
+                        new SalaryPartData(x.TeacherContractId, x.SalaryPartTypeId, x.SpAmount))
+                ]
+            });
+        }
 
         RemoveCalculatedData(header);
 
@@ -82,7 +132,12 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
             });
         }
 
-        foreach (int orderId in orderParts.UsedOrderIds)
+        foreach (SalaryPart part in tuitionParts)
+        {
+            header.SalaryParts.Add(part);
+        }
+
+        foreach (int orderId in orderParts.UsedOrderIds.Concat(deductions.Select(x => x.Order.OrderId)))
         {
             header.SalaryHeaderOrders.Add(new SalaryHeaderOrder { SalaryOrderId = orderId });
         }
@@ -94,7 +149,47 @@ public sealed class CountSalaryCommandHandler(ISalaryRepository repository, IUni
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new SalaryCountResponse(result.LessonParts.Count, result.Lines.Count,
-            result.Lines.Sum(x => x.Details.Count), orderParts.Parts.Count);
+            result.Lines.Sum(x => x.Details.Count), orderParts.Parts.Count, deductions.Count,
+            await ManualDeductionEmployees(tuitionOrders, manualParts, cancellationToken));
+    }
+
+    //გამოქვითვა დადებითი თანხით იწერება; 0-ის ტოლი დანამატი არ იწერება
+    private static IEnumerable<SalaryPart> ToSalaryParts(TuitionDeduction deduction)
+    {
+        yield return TuitionPart(deduction, TuitionFromSalary.DeductionPartTypeId, deduction.Amount);
+        if (deduction.Bonus > 0m)
+        {
+            yield return TuitionPart(deduction, TuitionFromSalary.BonusPartTypeId, deduction.Bonus);
+        }
+    }
+
+    private static SalaryPart TuitionPart(TuitionDeduction deduction, int partTypeId, decimal amount)
+    {
+        return new SalaryPart
+        {
+            TeacherContractId = deduction.Order.TeacherContractId,
+            SalaryPartTypeId = partTypeId,
+            SpAmount = amount,
+            SalaryOrderId = deduction.Order.OrderId
+        };
+    }
+
+    //ხელით ჩაწერილი გამოქვითვა შეიძლება იგივე საფასური იყოს: გამოთვლა არ ჩერდება, მომხმარებელი ფრთხილდება
+    private async Task<List<string>> ManualDeductionEmployees(List<TuitionOrderData> tuitionOrders,
+        List<SalaryPartData> manualParts, CancellationToken cancellationToken)
+    {
+        HashSet<int> contractIds =
+        [
+            .. manualParts.Where(x => x.SalaryPartTypeId == TuitionFromSalary.DeductionPartTypeId)
+                .Select(x => x.TeacherContractId).Intersect(tuitionOrders.Select(x => x.TeacherContractId))
+        ];
+        if (contractIds.Count == 0)
+        {
+            return [];
+        }
+
+        List<LookupItemResponse> employees = await repository.GetEmployeeLookups(cancellationToken);
+        return [.. employees.Where(x => contractIds.Contains(x.Id)).Select(x => x.Name)];
     }
 
     //D229: ბრძანების ხელფასი და იმავე თანამშრომლის იმავე სახის ხელით ჩაწერილი მდგენელი ორმაგი ხელფასი იქნებოდა

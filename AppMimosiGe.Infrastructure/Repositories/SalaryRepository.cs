@@ -207,6 +207,60 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
             .ToListAsync(cancellationToken);
     }
 
+    //FinishDate შემდეგი სასწავლო წლის პირველი დღეა
+    public async Task<List<TuitionOrderData>> GetTuitionOrders(DateTime chargeDate,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await context.SalaryOrders.AsNoTracking().Where(o =>
+            o.OrderType == ESalaryOrderType.TuitionDeduction && o.StudentContract != null &&
+            o.OrderDate <= chargeDate && (o.EndDate == null || o.EndDate >= chargeDate) &&
+            o.StudentContract.AcademicYear.FinishDate > chargeDate).Select(o => new
+        {
+            o.Id,
+            o.NumberYear,
+            o.Number,
+            o.TeacherContractId,
+            o.StudentContract!.ScId,
+            o.StudentContract.StudentHumanId,
+            StudentName =
+                o.StudentContract.StudentHuman.LastName + " " + o.StudentContract.StudentHuman.FirstName + " / " +
+                o.StudentContract.ContractNumber,
+            o.FundingPercent
+        }).OrderBy(o => o.Id).ToListAsync(cancellationToken);
+
+        return
+        [
+            .. rows.Select(r => new TuitionOrderData(r.Id, new OrderNumber(r.NumberYear, r.Number).ToString(),
+                r.TeacherContractId, r.ScId, r.StudentHumanId, r.StudentName, r.FundingPercent ?? 0m))
+        ];
+    }
+
+    public Task<List<Payment>> GetSalaryPaymentsForChange(int shId, DateTime chargeDate,
+        IReadOnlyCollection<int> scIds, CancellationToken cancellationToken = default)
+    {
+        DateTime nextDay = chargeDate.Date.AddDays(1);
+        return context.Payments.Include(p => p.StudentContract).ThenInclude(c => c.StudentHuman).Where(p =>
+                p.SalaryHeaderId == shId || p.SalaryHeaderId == null &&
+                p.BankAccountId == TuitionFromSalary.SalaryBankAccountId && p.PayDate >= chargeDate.Date &&
+                p.PayDate < nextDay && scIds.Contains(p.StudentContractId)).OrderBy(p => p.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<int>> GetLaterSalaryPaymentIds(DateTime chargeDate, IReadOnlyCollection<int> scIds,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime nextDay = chargeDate.Date.AddDays(1);
+        return context.Payments.AsNoTracking().Where(p =>
+                p.BankAccountId == TuitionFromSalary.SalaryBankAccountId && p.PayDate >= nextDay &&
+                scIds.Contains(p.StudentContractId)).Select(p => p.Id).ToListAsync(cancellationToken);
+    }
+
+    public Task<List<StudentContract>> GetStudentContractsForChange(IReadOnlyCollection<int> scIds,
+        CancellationToken cancellationToken = default)
+    {
+        return context.StudentContracts.Where(x => scIds.Contains(x.ScId)).ToListAsync(cancellationToken);
+    }
+
     //მხოლოდ ცენტრის („ჩვენი“) დასვენება: მხოლოდ ოფიციალური დღე ხელფასის სამუშაო დღეა (AppMimosiGe#16)
     public Task<List<HolidayData>> GetHolidays(CancellationToken cancellationToken = default)
     {
@@ -282,5 +336,15 @@ public sealed class SalaryRepository(IMimosiGeDbContext context) : ISalaryReposi
     public void RemoveHeaderOrder(SalaryHeaderOrder headerOrder)
     {
         context.SalaryHeaderOrders.Remove(headerOrder);
+    }
+
+    public void AddPayment(Payment payment)
+    {
+        context.Payments.Add(payment);
+    }
+
+    public void RemovePayment(Payment payment)
+    {
+        context.Payments.Remove(payment);
     }
 }
