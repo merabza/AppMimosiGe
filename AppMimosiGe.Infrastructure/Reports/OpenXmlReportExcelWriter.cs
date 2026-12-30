@@ -19,7 +19,8 @@ namespace AppMimosiGe.Infrastructure.Reports;
 ///     (D154). ბეჭდვისთვის (D155): A4, სიგანით ერთ გვერდზე (ფართო რეპორტი ლანდშაფტზე), სვეტების სათაურები ყოველ
 ///     გვერდზე; ტექსტი უჯრაში გადაიტანება, პარამეტრებისა და სექციის სათაურის სტრიქონი კი სვეტების მთელ სიგანეზეა
 ///     გაერთიანებული, ამიტომ ტექსტი სვეტებს გარეთ არ გადადის და ზედმეტ ფურცელს არ ქმნის. r07-ის მონაცემების რიცხვები
-///     დატვირთვის ფერებითაა, როგორც ვებ-გვერდზე
+///     დატვირთვის ფერებითაა, როგორც ვებ-გვერდზე. ხელით შესავსებ ფორმას (r01) მაღალი უჯრები, ჩარჩოები და ფურცელზე
+///     გათვლილი სვეტები აქვს
 /// </summary>
 public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
 {
@@ -66,6 +67,12 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
     private const uint LoadLevelStyle = 15;
     private const uint LoadLevelFont = 3;
 
+    //ხელით შესავსები ფორმის უჯრა (+1 მუქი), დატვირთვის დონეების შემდეგ: ჩარჩოთი, უჯრაში გადატანილი ტექსტით
+    private const uint FormStyle = 23;
+
+    //ფორმის მოსწავლის სტრიქონის მინიმალური სიმაღლე: 11 მმ პუნქტებში, როგორც reports.css-ში
+    private const double FormRowHeight = 31.5;
+
     //ამ დონიდან დატვირთვის რიცხვი მუქია
     private const int FirstBoldLoadLevel = 5;
 
@@ -76,6 +83,10 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
     //ნაცრისფრიდან შავამდე, 5–8 მკრთალი წითლიდან მუქ წითლამდე და მუქად; 8-ზე მეტი 8-ის ფერისაა
     private static readonly string[] LoadLevelColors =
         ["FF9E9E9E", "FF828282", "FF4B4B4B", "FF000000", "FFF08080", "FFE03C3C", "FFB40000", "FF780000"];
+
+    //ხელით შესავსები ფორმები (ReportView-ის formPrintReportKeys) და მათი სვეტების სიგანეები. ჯამი A4-ის სიგანეს
+    //ეტევა, თორემ FitToWidth ფორმას დააპატარავებდა. უჯრის ფორმატი ერთია, ამიტომ სვეტი ტექსტი ან მთელი რიცხვია
+    private static readonly Dictionary<string, double[]> FormColumnWidths = new() { ["r01Comments"] = [5, 27, 25, 25] };
 
     private static readonly bool[] BoldVariants = [false, true];
 
@@ -91,7 +102,7 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
             List<double> widths = ColumnWidths(report);
             var sheetData = new SheetData();
             (uint headerRowIndex, List<uint> newPageRows, List<uint> textRows) =
-                WriteRows(report, sheetData, Math.Max(widths.Sum(), MinColumnWidth));
+                WriteRows(report, sheetData, widths);
 
             var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
             var worksheet = new Worksheet();
@@ -128,10 +139,12 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
 
     //აბრუნებს სვეტების სათაურების სტრიქონის ნომერს, NewPage სექციების პირველი სტრიქონების ნომრებს (მათ წინ
     //ბეჭდვისას გვერდი იწყება) და სვეტების სიგანეზე გასაერთიანებელი სტრიქონების (პარამეტრები, სექციის სათაური)
-    //ნომრებს; width სვეტების ჯამური სიგანეა
+    //ნომრებს; widths სვეტების სიგანეებია
     private static (uint HeaderRowIndex, List<uint> NewPageRows, List<uint> TextRows) WriteRows(ReportResponse report,
-        SheetData sheetData, double width)
+        SheetData sheetData, List<double> widths)
     {
+        double width = Math.Max(widths.Sum(), MinColumnWidth);
+        bool form = FormColumnWidths.ContainsKey(report.Key);
         List<uint> newPageRows = [];
         List<uint> textRows = [];
         bool loadColors = LoadColorReportKeys.Contains(report.Key);
@@ -146,8 +159,10 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
 
         rowIndex++;
         uint headerRowIndex = rowIndex;
-        sheetData.AppendChild(CellsRow(rowIndex++, [.. report.Columns.Select(c => (object?)c.Caption)], report.Columns,
-            true));
+        List<object?> captions = [.. report.Columns.Select(c => (object?)c.Caption)];
+        sheetData.AppendChild(form
+            ? FormRow(rowIndex++, captions, widths, true)
+            : CellsRow(rowIndex++, captions, report.Columns, true));
 
         foreach (ReportSectionResponse section in report.Sections)
         {
@@ -159,12 +174,16 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
             if (section.Header is not null)
             {
                 textRows.Add(rowIndex);
-                sheetData.AppendChild(WrappedTextRow(rowIndex++, section.Header, SectionHeaderStyle, width));
+                sheetData.AppendChild(form
+                    ? FormHeaderRow(rowIndex++, section.Header, widths)
+                    : WrappedTextRow(rowIndex++, section.Header, SectionHeaderStyle, width));
             }
 
             foreach (List<object?> row in section.Rows)
             {
-                sheetData.AppendChild(CellsRow(rowIndex++, row, report.Columns, false, loadColors));
+                sheetData.AppendChild(form
+                    ? FormRow(rowIndex++, row, widths, false)
+                    : CellsRow(rowIndex++, row, report.Columns, false, loadColors));
             }
 
             if (section.Footer is not null)
@@ -314,6 +333,40 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
         return row;
     }
 
+    //ხელით შესავსები ფორმის სტრიქონი: ცარიელი უჯრაც იწერება (ჩარჩოსთვის). სიმაღლე აქ ითვლება, რადგან მითითებულ
+    //სიმაღლეს Excel გრძელ ტექსტზე თვითონ აღარ ზრდის; bold (სვეტების სათაურები) მხოლოდ ტექსტის სიმაღლისაა
+    private static Row FormRow(uint rowIndex, List<object?> values, List<double> widths, bool bold)
+    {
+        int lines = values.Select((v, i) => v is string text ? WrappedLines(text, widths[i] * WrapWidthShare) : 1)
+            .Max();
+        var row = new Row
+        {
+            RowIndex = rowIndex, Height = Math.Max(lines * LineHeight, bold ? 0 : FormRowHeight), CustomHeight = true
+        };
+        for (int i = 0; i < widths.Count; i++)
+        {
+            string reference = $"{ColumnName(i)}{rowIndex}";
+            Cell cell = ValueCell(reference, i < values.Count ? values[i] : null, ReportColumnTypes.Text, bold) ??
+                        new Cell { CellReference = reference };
+            cell.StyleIndex = FormStyle + (bold ? 1u : 0u);
+            row.AppendChild(cell);
+        }
+
+        return row;
+    }
+
+    //ფორმის სექციის სათაური: გაერთიანებული უჯრის ჩარჩოსთვის მის ყველა უჯრას სჭირდება სტილი
+    private static Row FormHeaderRow(uint rowIndex, string text, List<double> widths)
+    {
+        Row row = WrappedTextRow(rowIndex, text, FormStyle + 1, widths.Sum());
+        for (int i = 1; i < widths.Count; i++)
+        {
+            row.AppendChild(new Cell { CellReference = $"{ColumnName(i)}{rowIndex}", StyleIndex = FormStyle + 1 });
+        }
+
+        return row;
+    }
+
     //null: ცარიელი უჯრა (Excel-ში არ იწერება)
     private static Cell? ValueCell(string reference, object? value, string columnType, bool bold)
     {
@@ -389,9 +442,14 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
     }
 
     //სიგანე უჯრების ტექსტის სიგანით (სათაურის, პარამეტრებისა და სექციის სათაურის სტრიქონის გარეშე); უფრო გრძელი
-    //ტექსტი უჯრაში გადაიტანება
+    //ტექსტი უჯრაში გადაიტანება. ხელით შესავსები ფორმის სიგანეები ფიქსირებულია
     private static List<double> ColumnWidths(ReportResponse report)
     {
+        if (FormColumnWidths.TryGetValue(report.Key, out double[]? formWidths))
+        {
+            return [.. formWidths];
+        }
+
         List<List<object?>> rows =
         [
             [.. report.Columns.Select(c => (object?)c.Caption)],
@@ -473,6 +531,7 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
         border.AppendChild(new DiagonalBorder());
         var borders = new Borders();
         borders.AppendChild(border);
+        borders.AppendChild(ThinBorder());
 
         //0: ნაგულისხმევი; უჯრები მას არ იყენებენ, რადგან მის სწორებას (გადატანა, ზედა კიდე) Excel არ კითხულობს
         var cellFormats = new CellFormats();
@@ -507,6 +566,16 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
                 new Alignment { Vertical = VerticalAlignmentValues.Top }));
         }
 
+        //ხელით შესავსები ფორმა: ჩარჩოთი, ტექსტი უჯრის შუა სიმაღლეზე
+        foreach (bool bold in BoldVariants)
+        {
+            CellFormat formFormat = CellFormat(0, bold ? 1u : 0u,
+                new Alignment { Vertical = VerticalAlignmentValues.Center, WrapText = true });
+            formFormat.BorderId = 1;
+            formFormat.ApplyBorder = true;
+            cellFormats.AppendChild(formFormat);
+        }
+
         var stylesheet = new Stylesheet();
         stylesheet.AppendChild(numberingFormats);
         stylesheet.AppendChild(fonts);
@@ -514,6 +583,17 @@ public sealed class OpenXmlReportExcelWriter : IReportExcelWriter
         stylesheet.AppendChild(borders);
         stylesheet.AppendChild(cellFormats);
         return stylesheet;
+    }
+
+    private static Border ThinBorder()
+    {
+        var border = new Border();
+        border.AppendChild(new LeftBorder { Style = BorderStyleValues.Thin });
+        border.AppendChild(new RightBorder { Style = BorderStyleValues.Thin });
+        border.AppendChild(new TopBorder { Style = BorderStyleValues.Thin });
+        border.AppendChild(new BottomBorder { Style = BorderStyleValues.Thin });
+        border.AppendChild(new DiagonalBorder());
+        return border;
     }
 
     private static CellFormat CellFormat(uint numberFormatId, uint fontId, Alignment? alignment)

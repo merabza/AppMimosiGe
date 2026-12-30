@@ -553,7 +553,8 @@ public sealed class OpenXmlReportExcelWriterTests
         }
     }
 
-    // fonts: Sylfaen 11 normal and bold, the title bold 14; Excel's reserved fills and an empty border
+    // fonts: Sylfaen 11 normal and bold, the title bold 14; Excel's reserved fills, an empty border and the form's
+    // thin one
     [Fact]
     public void Write_StylesheetHasTheFontsFillsAndBorder()
     {
@@ -571,7 +572,14 @@ public sealed class OpenXmlReportExcelWriterTests
             ], stylesheet.Fonts!.Elements<Font>().Select(FontText));
             Assert.Equal([PatternValues.None, PatternValues.Gray125],
                 stylesheet.Fills!.Elements<Fill>().Select(f => f.PatternFill!.PatternType!.Value));
-            Border border = Assert.Single(stylesheet.Borders!.Elements<Border>());
+            List<Border> borders = [.. stylesheet.Borders!.Elements<Border>()];
+            Assert.Equal(2, borders.Count);
+            Border border = borders[0];
+            Assert.Null(border.LeftBorder!.Style);
+            Assert.Equal(BorderStyleValues.Thin, borders[1].LeftBorder!.Style!.Value);
+            Assert.Equal(BorderStyleValues.Thin, borders[1].RightBorder!.Style!.Value);
+            Assert.Equal(BorderStyleValues.Thin, borders[1].TopBorder!.Style!.Value);
+            Assert.Equal(BorderStyleValues.Thin, borders[1].BottomBorder!.Style!.Value);
             Assert.NotNull(border.LeftBorder);
             Assert.NotNull(border.RightBorder);
             Assert.NotNull(border.TopBorder);
@@ -581,8 +589,9 @@ public sealed class OpenXmlReportExcelWriterTests
     }
 
     // the cell formats: the default (no cell uses it: Excel ignores its alignment), General, Number, Time, Date,
-    // DateTime, each normal and bold, the title's, the wrapped text's normal and bold, then the section header's; in a
-    // row of several lines the cells stand at its top, the section header at its bottom
+    // DateTime, each normal and bold, the title's, the wrapped text's normal and bold, then the section header's, the
+    // load levels' and the form's normal and bold (see Write_Form_…); in a row of several lines the cells stand at its
+    // top, the section header at its bottom
     [Fact]
     public void Write_CellFormatsApplyTheirNumberFormatsAndFonts()
     {
@@ -593,7 +602,7 @@ public sealed class OpenXmlReportExcelWriterTests
         using (document)
         {
             List<CellFormat> formats =
-                [.. document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.CellFormats!.Elements<CellFormat>()];
+                [.. document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.CellFormats!.Elements<CellFormat>().SkipLast(2)];
             bool[] loadLevels = [.. Enumerable.Repeat(true, 8)];
             Assert.Equal([0u, 0u, 0u, 2u, 2u, 164u, 164u, 165u, 165u, 166u, 166u, 0u, 0u, 0u, 0u, .. new uint[8]],
                 formats.Select(f => f.NumberFormatId!.Value));
@@ -658,6 +667,58 @@ public sealed class OpenXmlReportExcelWriterTests
             Assert.Equal(1u, Style(CellAt(worksheet, "G4")));
             Assert.Equal(5u, Style(CellAt(worksheet, "A4")));
             Assert.Equal(2u, Style(CellAt(worksheet, "B5")));
+            Assert.Empty(new OpenXmlValidator().Validate(document));
+        }
+    }
+
+    // r01 is a form filled in by hand: fixed column widths that fit A4, a border on every cell (the empty ones and the
+    // merged header's too), student rows at least 11 mm tall, taller for a long comment
+    [Fact]
+    public void Write_Form_HasTallBorderedCellsAndFixedWidths()
+    {
+        // Arrange: the comment column is 25 wide, so its line holds 22.5: five words of 9 letters go two on a line
+        string comment = string.Join(' ', Enumerable.Repeat("123456789", 5));
+        var report = new ReportResponse("r01Comments", "კომენტარები", [], [
+            new ReportColumnResponse("number", "№", ReportColumnTypes.WholeNumber),
+            new ReportColumnResponse("student", "მოსწავლე", ReportColumnTypes.Text),
+            new ReportColumnResponse("teacherComment", "T", ReportColumnTypes.Text),
+            new ReportColumnResponse("studentComment", "S", ReportColumnTypes.Text)
+        ], [
+            new ReportSectionResponse("ჯგუფი: A1", [[1, "R1", null, null], [2, "R2", comment, null]], null),
+            new ReportSectionResponse(new string('z', 100), [[1, "R3"]], null, true)
+        ], []);
+
+        // Act
+        Worksheet worksheet = Read(new OpenXmlReportExcelWriter().Write(report), out SpreadsheetDocument document);
+
+        // Assert: the captions on row 3, the headers on rows 4 and 7
+        using (document)
+        {
+            Assert.Equal([5d, 27d, 25d, 25d], worksheet.Descendants<Column>().Select(c => c.Width!.Value));
+            Assert.Equal(15d, RowAt(worksheet, 3).Height!.Value);
+            Assert.Null(RowAt(worksheet, 4).Height);
+            Assert.Equal(31.5, RowAt(worksheet, 5).Height!.Value);
+            Assert.True(RowAt(worksheet, 5).CustomHeight!.Value);
+            Assert.Equal(45d, RowAt(worksheet, 6).Height!.Value);
+            Assert.Equal(30d, RowAt(worksheet, 7).Height!.Value);
+            Assert.Equal(31.5, RowAt(worksheet, 8).Height!.Value);
+            Assert.Equal("1", CellAt(worksheet, "A5").CellValue!.Text);
+            Assert.Equal(comment, Text(CellAt(worksheet, "C6")));
+            Assert.Null(CellAt(worksheet, "D8").CellValue);
+            foreach ((uint row, uint style) in new[] { (3u, 24u), (4u, 24u), (5u, 23u), (6u, 23u), (7u, 24u), (8u, 23u) })
+            {
+                Assert.Equal([style, style, style, style], RowAt(worksheet, row).Elements<Cell>().Select(Style));
+            }
+
+            List<CellFormat> formats =
+            [
+                .. document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.CellFormats!.Elements<CellFormat>().Skip(23)
+            ];
+            Assert.Equal([0u, 1u], formats.Select(f => f.FontId!.Value));
+            Assert.All(formats, f => Assert.Equal(1u, f.BorderId!.Value));
+            Assert.All(formats, f => Assert.True(f.ApplyBorder!.Value));
+            Assert.All(formats, f => Assert.True(f.Alignment!.WrapText!.Value));
+            Assert.All(formats, f => Assert.Equal(VerticalAlignmentValues.Center, f.Alignment!.Vertical!.Value));
             Assert.Empty(new OpenXmlValidator().Validate(document));
         }
     }
