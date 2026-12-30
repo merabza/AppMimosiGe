@@ -156,6 +156,16 @@ public sealed class BankTransactionsRepository(IMimosiGeDbContext context) : IBa
             .ToListAsync(cancellationToken);
     }
 
+    public Task<List<StudentReceiptPayer>> GetManualReceiptPayers(IReadOnlyCollection<int> studentHumanIds,
+        int exceptBankTransactionId, CancellationToken cancellationToken = default)
+    {
+        return context.BankTransactions.AsNoTracking()
+            .Where(x => x.AllocatedManually && x.Id != exceptBankTransactionId).SelectMany(
+                x => x.Payments.Where(p => studentHumanIds.Contains(p.StudentContract.StudentHumanId)),
+                (x, p) => new StudentReceiptPayer(p.StudentContract.StudentHumanId, x.PartnerTaxCode,
+                    x.PartnerPersonalNumber, x.PartnerAccountIban)).ToListAsync(cancellationToken);
+    }
+
     public void Add(BankTransaction bankTransaction)
     {
         context.BankTransactions.Add(bankTransaction);
@@ -164,6 +174,11 @@ public sealed class BankTransactionsRepository(IMimosiGeDbContext context) : IBa
     public void AddStudentPayer(StudentPayer studentPayer)
     {
         context.StudentPayers.Add(studentPayer);
+    }
+
+    public void RemoveStudentPayer(StudentPayer studentPayer)
+    {
+        context.StudentPayers.Remove(studentPayer);
     }
 
     public void RemovePayment(Payment payment)

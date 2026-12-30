@@ -50,7 +50,12 @@ public interface IBankTransactionsRepository
     Task<List<StudentPayer>> GetStudentPayers(IReadOnlyCollection<int> studentHumanIds,
         CancellationToken cancellationToken = default);
 
+    //ამ მოსწავლეებზე ხელით განაწილებული ჩარიცხვების გადამხდელები, მითითებული ჩარიცხვის გარდა
+    Task<List<StudentReceiptPayer>> GetManualReceiptPayers(IReadOnlyCollection<int> studentHumanIds,
+        int exceptBankTransactionId, CancellationToken cancellationToken = default);
+
     void Add(BankTransaction bankTransaction);
     void AddStudentPayer(StudentPayer studentPayer);
+    void RemoveStudentPayer(StudentPayer studentPayer);
     void RemovePayment(Payment payment);
 }

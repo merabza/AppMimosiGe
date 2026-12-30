@@ -69,4 +69,67 @@ public sealed class StudentPayerLearningTests
     {
         Assert.Empty(StudentPayerLearning.NewLinks(Transaction("204567891", null, " "), [1], []));
     }
+
+    private static StudentPayer Link(int id, int student, string? personalNumber, string? iban = null)
+    {
+        return new StudentPayer
+        {
+            Id = id, StudentHumanId = student, PersonalNumber = personalNumber, AccountIban = iban
+        };
+    }
+
+    private static int[] Stale(BankTransaction transaction, StudentPayer[] existing,
+        params StudentReceiptPayer[] otherReceipts)
+    {
+        return [.. StudentPayerLearning.StaleLinks(transaction, [1], existing, otherReceipts).Select(l => l.Id)];
+    }
+
+    [Fact]
+    public void StaleLinks_OnlyThisPayerOfTheRemovedStudent()
+    {
+        Assert.Equal([5],
+            Stale(Transaction(),
+            [
+                Link(5, 1, "01001000100"), Link(6, 2, "01001000100"), Link(7, 1, "01001000999")
+            ]));
+    }
+
+    // another person who pays from the same account keeps his link
+    [Fact]
+    public void StaleLinks_APersonalNumberIsNotComparedByIban()
+    {
+        Assert.Empty(Stale(Transaction(), [Link(5, 1, "01001000999", "GE00TB0000000000000100")]));
+    }
+
+    [Fact]
+    public void StaleLinks_WithoutAPersonalNumber_TheIbanIdentifies()
+    {
+        Assert.Equal([5],
+            Stale(Transaction("204567891"),
+                [Link(5, 1, null, "ge00 tb0000000000000100"), Link(6, 1, null, "GE00TB0000000000000999")]));
+    }
+
+    [Fact]
+    public void StaleLinks_NoIdentifier_RemovesNothing()
+    {
+        Assert.Empty(Stale(Transaction("204567891", null, " "), [Link(5, 1, null), Link(6, 1, "01001000100")]));
+    }
+
+    // a parent of two pays now for one, now for the other
+    [Fact]
+    public void StaleLinks_AnotherReceiptOfThePayerForTheStudent_KeepsTheLink()
+    {
+        Assert.Empty(Stale(Transaction(), [Link(5, 1, "01001000100")],
+            new StudentReceiptPayer(1, null, "01001000100", null)));
+        Assert.Empty(Stale(Transaction(), [Link(5, 1, "01001000100", "GE00TB0000000000000100")],
+            new StudentReceiptPayer(1, null, null, "GE00 TB00 0000 0000 0001 00")));
+    }
+
+    [Fact]
+    public void StaleLinks_AnotherPayersOrStudentsReceipt_KeepsNothing()
+    {
+        Assert.Equal([5],
+            Stale(Transaction(), [Link(5, 1, "01001000100")], new StudentReceiptPayer(1, "01001000999", null, null),
+                new StudentReceiptPayer(2, "01001000100", null, null), new StudentReceiptPayer(1, null, null, null)));
+    }
 }

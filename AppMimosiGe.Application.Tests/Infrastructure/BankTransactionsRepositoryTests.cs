@@ -1,13 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using AppMimosiGe.Application.BankTransactions;
 using AppMimosiGe.Application.BankTransactions.Models;
+using AppMimosiGe.Application.BankTransactions.SetBankTransactionAllocation;
+using AppMimosiGe.Application.Payments;
 using AppMimosiGe.Infrastructure.Repositories;
+using AppMimosiGeShared.Contracts.V1.Requests;
 using AppMimosiGeShared.Contracts.V1.Responses;
 using Microsoft.EntityFrameworkCore;
 using MimosiGeCore.Domain.Models;
 using MimosiGeDbPart.Db;
+using Moq;
+using SystemTools.Domain.Abstractions;
 using Xunit;
 
 namespace AppMimosiGe.Application.Tests.Infrastructure;
@@ -240,19 +247,73 @@ public sealed class BankTransactionsRepositoryTests : IDisposable
         Assert.Equal([2], (await _repository.GetStudentPayers([2, 9])).Select(p => p.Id));
     }
 
+    // 21 is allocated by hand to student 2, 20 by the program
+    [Fact]
+    public async Task GetManualReceiptPayers_OfTheOtherManualReceipts()
+    {
+        Assert.Equal([new StudentReceiptPayer(2, "01001000100", null, "GE00TB0000000000000100")],
+            await _repository.GetManualReceiptPayers([1, 2], 20));
+        Assert.Empty(await _repository.GetManualReceiptPayers([1, 2], 21));
+        Assert.Empty(await _repository.GetManualReceiptPayers([1], 20));
+    }
+
+    // a receipt allocated by mistake to student 1 is moved to student 2: the payer's next receipt finds only student 2
+    [Fact]
+    public async Task CorrectedAllocation_TheNextReceiptGoesOnlyToTheRightStudent()
+    {
+        await AllocateAndSave(22, 10);
+        Assert.Equal([1], await StudentsOfTheNextReceipt());
+
+        await AllocateAndSave(22, 11);
+
+        Assert.Equal([2], await StudentsOfTheNextReceipt());
+    }
+
+    private async Task AllocateAndSave(int bankTransactionId, int studentContractId)
+    {
+        Mock<IPaymentsRepository> payments = new();
+        payments.Setup(p =>
+                p.GetStudentContractsForChange(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        Mock<IUnitOfWork> unitOfWork = new();
+        unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => _context.SaveChanges()).Returns(Task.CompletedTask);
+
+        Assert.True((await new SetBankTransactionAllocationCommandHandler(_repository, payments.Object,
+            unitOfWork.Object).Handle(
+            new SetBankTransactionAllocationCommand(bankTransactionId,
+                new BankTransactionAllocationRequest
+                {
+                    Shares = [new BankTransactionShareRequest { StudentContractId = studentContractId, Amount = 30m }]
+                }), CancellationToken.None)).IsSuccess);
+        _context.ChangeTracker.Clear();
+    }
+
+    private async Task<IReadOnlyList<int>> StudentsOfTheNextReceipt()
+    {
+        PaymentMatchInput input = PaymentMatchInputFactory.Create(await _repository.GetMatchContracts(11),
+            new Dictionary<string, int>(), await _repository.GetLearnedPayers());
+        BankMovement next = new("next", At(11, 9), null, 30m, "GEL", "fee", null, null, null, null, null, null,
+            "01001000100", null);
+        return PaymentMatcher.Match(next, input).StudentHumanIds;
+    }
+
     [Fact]
     public void AddAndRemove_ChangeTheContext()
     {
         BankTransaction bankTransaction = Transaction(25, "m25", At(11, 5), 5m);
         StudentPayer studentPayer = new() { Id = 3, StudentHumanId = 1, AccountIban = "X" };
+        StudentPayer removedStudentPayer = _context.StudentPayers.AsNoTracking().Single(p => p.Id == 1);
         Payment payment = _context.Payments.Single(p => p.Id == 32);
 
         _repository.Add(bankTransaction);
         _repository.AddStudentPayer(studentPayer);
+        _repository.RemoveStudentPayer(removedStudentPayer);
         _repository.RemovePayment(payment);
 
         Assert.Equal(EntityState.Added, _context.Entry(bankTransaction).State);
         Assert.Equal(EntityState.Added, _context.Entry(studentPayer).State);
+        Assert.Equal(EntityState.Deleted, _context.Entry(removedStudentPayer).State);
         Assert.Equal(EntityState.Deleted, _context.Entry(payment).State);
     }
 }

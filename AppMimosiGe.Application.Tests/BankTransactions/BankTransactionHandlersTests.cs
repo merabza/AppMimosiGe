@@ -36,11 +36,21 @@ public sealed class BankTransactionHandlersTests
     private readonly Mock<IBankMovementsClient> _bankClient = new();
     private readonly List<IBankMovementsClient> _bankClients = [];
     private readonly List<int> _dirtyContracts = [];
+    private readonly List<StudentPayer> _learned = [];
+
+    private readonly List<StudentPayer> _links =
+    [
+        new() { Id = 1, StudentHumanId = 1, PersonalNumber = "01001000100" },
+        new() { Id = 2, StudentHumanId = 2, PersonalNumber = "01001000100" }
+    ];
+
+    private readonly List<StudentReceiptPayer> _otherReceipts = [];
     private readonly Mock<IPaymentsRepository> _payments = new();
     private readonly Mock<IBankTransactionsRepository> _repository = new();
     private readonly List<BankTransaction> _saved = [];
     private readonly Mock<TimeProvider> _timeProvider = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly List<StudentPayer> _unlinked = [];
 
     public BankTransactionHandlersTests()
     {
@@ -66,6 +76,21 @@ public sealed class BankTransactionHandlersTests
         ]);
         _repository.Setup(r => r.GetStudentByContractNumber(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _repository.Setup(r => r.GetLearnedPayers(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _repository
+            .Setup(r => r.GetStudentHumanIds(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
+                new Dictionary<int, int> { [11] = 1, [12] = 2, [13] = 3, [21] = 1 }.Where(x => ids.Contains(x.Key))
+                    .ToDictionary());
+        _repository.Setup(r => r.GetStudentPayers(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, CancellationToken _) =>
+                [.. _links.Where(l => ids.Contains(l.StudentHumanId))]);
+        _repository.Setup(r => r.GetManualReceiptPayers(It.IsAny<IReadOnlyCollection<int>>(), 7,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, int _, CancellationToken _) =>
+                [.. _otherReceipts.Where(r => ids.Contains(r.StudentHumanId))]);
+        _repository.Setup(r => r.AddStudentPayer(It.IsAny<StudentPayer>())).Callback<StudentPayer>(_learned.Add);
+        _repository.Setup(r => r.RemoveStudentPayer(It.IsAny<StudentPayer>()))
+            .Callback<StudentPayer>(_unlinked.Add);
         _repository.Setup(r => r.GetExistingMovementIds(4, It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<CancellationToken>())).ReturnsAsync(["old"]);
         _balances.Setup(b => b.GetStudentAccountContracts(It.IsAny<IReadOnlyCollection<int>>(),
@@ -361,20 +386,13 @@ public sealed class BankTransactionHandlersTests
     }
 
     // a share of the same contract changes the payment's amount, a missing one is deleted, a new one is added; the
-    // payer goes to the new shares' students that do not have him yet
+    // payer goes to the new shares' students that do not have him yet and leaves the student taken out
     [Fact]
     public async Task Allocation_MatchesThePaymentsToTheShares()
     {
         Payment kept = new() { Id = 1, StudentContractId = 11, Amount = 50m };
         Payment removed = new() { Id = 2, StudentContractId = 12, Amount = 50m };
         BankTransaction bankTransaction = Stored(kept, removed);
-        _repository
-            .Setup(r => r.GetStudentHumanIds(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, int> { [11] = 1, [13] = 3 });
-        _repository.Setup(r => r.GetStudentPayers(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new StudentPayer { StudentHumanId = 1, PersonalNumber = "01001000100" }]);
-        List<StudentPayer> learned = [];
-        _repository.Setup(r => r.AddStudentPayer(It.IsAny<StudentPayer>())).Callback<StudentPayer>(learned.Add);
 
         Result result = await Allocate((11, 60m), (13, 40m));
 
@@ -385,12 +403,13 @@ public sealed class BankTransactionHandlersTests
         Assert.Equal((Today, "სწავლა", 4, false), (added.PayDate, added.Document, added.BankAccountId, added.Checked));
         _repository.Verify(r => r.RemovePayment(removed));
         Assert.True(bankTransaction.AllocatedManually);
-        Assert.Equal([3], learned.Select(l => l.StudentHumanId));
+        Assert.Equal([3], _learned.Select(l => l.StudentHumanId));
+        Assert.Equal([2], _unlinked.Select(l => l.Id));
         Assert.Equal([11, 12, 13], _dirtyContracts);
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    // the whole amount may be allocated, an empty list removes the allocation and learns nothing
+    // an empty list removes the allocation and the payer's links, and learns nothing
     [Fact]
     public async Task Allocation_EmptyRemovesEverything()
     {
@@ -399,6 +418,43 @@ public sealed class BankTransactionHandlersTests
         Assert.True((await Allocate()).IsSuccess);
 
         Assert.Empty(bankTransaction.Payments);
+        Assert.Equal([1], _unlinked.Select(l => l.Id));
+        Assert.Empty(_learned);
+    }
+
+    [Fact]
+    public async Task Allocation_AnotherManualReceiptOfThePayer_KeepsTheLink()
+    {
+        Stored(new Payment { Id = 1, StudentContractId = 11, Amount = 100m });
+        _otherReceipts.Add(new StudentReceiptPayer(1, "01001000100", null, null));
+
+        Assert.True((await Allocate((12, 100m))).IsSuccess);
+
+        Assert.Empty(_unlinked);
+    }
+
+    // contracts 11 and 21 are of one student: he stays in the allocation
+    [Fact]
+    public async Task Allocation_AnotherContractOfTheStudent_KeepsTheLink()
+    {
+        Stored(new Payment { Id = 1, StudentContractId = 11, Amount = 100m });
+
+        Assert.True((await Allocate((21, 100m))).IsSuccess);
+
+        Assert.Empty(_unlinked);
+        Assert.Empty(_learned);
+        _repository.Verify(
+            r => r.GetManualReceiptPayers(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(),
+                It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Allocation_EmptyBeforeAndAfter_ReadsNoStudents()
+    {
+        Stored();
+
+        Assert.True((await Allocate()).IsSuccess);
+
         _repository.Verify(
             r => r.GetStudentHumanIds(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -409,11 +465,6 @@ public sealed class BankTransactionHandlersTests
     {
         BankTransaction bankTransaction = Stored();
         bankTransaction.Purpose = new string('ა', 300);
-        _repository
-            .Setup(r => r.GetStudentHumanIds(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
-        _repository.Setup(r => r.GetStudentPayers(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
 
         Assert.True((await Allocate((11, 100m))).IsSuccess);
 
@@ -434,6 +485,7 @@ public sealed class BankTransactionHandlersTests
 
         Stored(new Payment { StudentContractId = 11, Amount = 1m, Checked = true });
         Assert.Equal(BankTransactionErrors.BankTransactionHasCheckedPayments.Code, (await Allocate()).Error.Code);
+        Assert.Empty(_unlinked);
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 

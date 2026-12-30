@@ -18,7 +18,7 @@ namespace AppMimosiGe.Application.BankTransactions.SetBankTransactionAllocation;
 ///     ჩარიცხვის ხელით განაწილება (D164, D168, D169): ჩარიცხვის გადახდები წილებს ემთხვევა (იმავე კონტრაქტის გადახდის
 ///     თანხა იცვლება, ზედმეტი იშლება, ახალი ემატება). ჯამი ჩარიცხულზე მეტი ვერ იქნება, შემოწმებული გადახდის მქონე
 ///     ჩარიცხვა აღარ იცვლება. ჩარიცხვის გადამხდელი ებმება წილების მოსწავლეებს (StudentPayers), რომ მომდევნო
-///     ჩარიცხვებში პროგრამამ თვითონ იცნოს
+///     ჩარიცხვებში პროგრამამ თვითონ იცნოს, განაწილებიდან ამოღებულ მოსწავლეს კი სცილდება (AppMimosiGe#25)
 /// </summary>
 // ReSharper disable once ClassNeverInstantiated.Global
 public sealed class SetBankTransactionAllocationCommandHandler(
@@ -52,27 +52,55 @@ public sealed class SetBankTransactionAllocationCommandHandler(
             return Result.Failure(BankTransactionErrors.AllocationExceedsAmount);
         }
 
-        List<int> changedContracts = [.. bankTransaction.Payments.Select(p => p.StudentContractId)];
+        List<int> oldContracts = [.. bankTransaction.Payments.Select(p => p.StudentContractId)];
         ApplyShares(bankTransaction, shares);
         bankTransaction.AllocatedManually = true;
 
         int[] newContracts = [.. shares.Select(s => s.StudentContractId)];
-        if (newContracts.Length > 0)
-        {
-            Dictionary<int, int> studentByContract =
-                await repository.GetStudentHumanIds(newContracts, cancellationToken);
-            int[] students = [.. studentByContract.Values.Distinct()];
-            List<StudentPayer> existing = await repository.GetStudentPayers(students, cancellationToken);
-            foreach (StudentPayer studentPayer in StudentPayerLearning.NewLinks(bankTransaction, students, existing))
-            {
-                repository.AddStudentPayer(studentPayer);
-            }
-        }
+        await UpdateStudentPayers(bankTransaction, oldContracts, newContracts, cancellationToken);
 
         //გადახდა კონტრაქტის შემდეგი გადახდის თარიღს ცვლის: ძველი და ახალი კონტრაქტები (D78)
-        await paymentsRepository.MarkNextPayDatesDirty(changedContracts.Concat(newContracts), cancellationToken);
+        await paymentsRepository.MarkNextPayDatesDirty(oldContracts.Concat(newContracts), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    private async Task UpdateStudentPayers(BankTransaction bankTransaction, List<int> oldContracts, int[] newContracts,
+        CancellationToken cancellationToken)
+    {
+        int[] contracts = [.. oldContracts.Union(newContracts)];
+        if (contracts.Length == 0)
+        {
+            return;
+        }
+
+        Dictionary<int, int> studentByContract = await repository.GetStudentHumanIds(contracts, cancellationToken);
+        int[] students =
+        [
+            .. studentByContract.Where(x => newContracts.Contains(x.Key)).Select(x => x.Value).Distinct()
+        ];
+        //მოსწავლეებით და არა კონტრაქტებით: იმავე მოსწავლის სხვა კონტრაქტზე გადატანა მიბმას არ ცვლის
+        int[] removedStudents = [.. studentByContract.Values.Except(students)];
+
+        List<StudentPayer> existing =
+            await repository.GetStudentPayers([.. students, .. removedStudents], cancellationToken);
+        foreach (StudentPayer studentPayer in StudentPayerLearning.NewLinks(bankTransaction, students, existing))
+        {
+            repository.AddStudentPayer(studentPayer);
+        }
+
+        if (removedStudents.Length == 0)
+        {
+            return;
+        }
+
+        List<StudentReceiptPayer> otherReceipts =
+            await repository.GetManualReceiptPayers(removedStudents, bankTransaction.Id, cancellationToken);
+        foreach (StudentPayer studentPayer in StudentPayerLearning.StaleLinks(bankTransaction, removedStudents,
+                     existing, otherReceipts))
+        {
+            repository.RemoveStudentPayer(studentPayer);
+        }
     }
 
     private void ApplyShares(BankTransaction bankTransaction, List<BankTransactionShareRequest> shares)
