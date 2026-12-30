@@ -580,6 +580,7 @@ public sealed class OpenXmlReportExcelWriterTests
             Assert.Equal(BorderStyleValues.Thin, borders[1].RightBorder!.Style!.Value);
             Assert.Equal(BorderStyleValues.Thin, borders[1].TopBorder!.Style!.Value);
             Assert.Equal(BorderStyleValues.Thin, borders[1].BottomBorder!.Style!.Value);
+            Assert.NotNull(borders[1].DiagonalBorder);
             Assert.NotNull(border.LeftBorder);
             Assert.NotNull(border.RightBorder);
             Assert.NotNull(border.TopBorder);
@@ -710,6 +711,11 @@ public sealed class OpenXmlReportExcelWriterTests
                 Assert.Equal([style, style, style, style], RowAt(worksheet, row).Elements<Cell>().Select(Style));
             }
 
+            Assert.Equal(["A4", "B4", "C4", "D4"],
+                RowAt(worksheet, 4).Elements<Cell>().Select(c => c.CellReference!.Value!));
+            Assert.Equal(["A8", "B8", "C8", "D8"],
+                RowAt(worksheet, 8).Elements<Cell>().Select(c => c.CellReference!.Value!));
+
             List<CellFormat> formats =
             [
                 .. document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.CellFormats!.Elements<CellFormat>().Skip(23)
@@ -720,6 +726,58 @@ public sealed class OpenXmlReportExcelWriterTests
             Assert.All(formats, f => Assert.True(f.Alignment!.WrapText!.Value));
             Assert.All(formats, f => Assert.Equal(VerticalAlignmentValues.Center, f.Alignment!.Vertical!.Value));
             Assert.Empty(new OpenXmlValidator().Validate(document));
+        }
+    }
+
+    // a form's comment gets the height of its lines (15 each): a line holds 22.5, so two words of 11 with the space (23)
+    // don't fit on it, three of 7 don't either (23), but 7, 7 and 6 do (22)
+    [Theory]
+    [InlineData(new[] { 11, 11, 11 }, 45)]
+    [InlineData(new[] { 7, 7, 7, 7, 7 }, 45)]
+    [InlineData(new[] { 7, 7, 6, 7, 7, 6, 7 }, 45)]
+    [InlineData(new[] { 11, 11, 11, 11 }, 60)]
+    public void Write_FormComment_GetsTheHeightOfItsLines(int[] wordLengths, double height)
+    {
+        // Arrange
+        string comment = string.Join(' ', wordLengths.Select(l => new string('x', l)));
+        ReportResponse report = Report("r01Comments",
+            [new ReportSectionResponse(null, [[1, "R1", comment, null]], null)], []) with
+        {
+            Parameters = [],
+            Columns =
+            [
+                new ReportColumnResponse("number", "№", ReportColumnTypes.WholeNumber),
+                new ReportColumnResponse("student", "S", ReportColumnTypes.Text),
+                new ReportColumnResponse("teacherComment", "T", ReportColumnTypes.Text),
+                new ReportColumnResponse("studentComment", "C", ReportColumnTypes.Text)
+            ]
+        };
+
+        // Act
+        Worksheet worksheet = Read(new OpenXmlReportExcelWriter().Write(report), out SpreadsheetDocument document);
+
+        // Assert
+        using (document)
+        {
+            Assert.Equal(height, RowAt(worksheet, 4).Height!.Value);
+        }
+    }
+
+    // the first and the last character of the Georgian block are as wide as its other letters
+    [Fact]
+    public void Write_GeorgianBlockEnds_AreWideLetters()
+    {
+        // Arrange: ten letters of 1.3 and the margin of 2
+        string text = new string('\u10A0', 5) + new string('\u10FF', 5);
+        ReportResponse report = Report(sections: [new ReportSectionResponse(null, [[text]], null)], footerRows: []);
+
+        // Act
+        Worksheet worksheet = Read(new OpenXmlReportExcelWriter().Write(report), out SpreadsheetDocument document);
+
+        // Assert
+        using (document)
+        {
+            Assert.Equal(15d, worksheet.Descendants<Column>().First().Width!.Value, 9);
         }
     }
 
